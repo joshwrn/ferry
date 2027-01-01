@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto"
+
 /** More than any cover, and little enough to hold in memory. */
 const MAX_SIZE = 50 * 2 ** 20
 
@@ -8,6 +10,13 @@ const PROTOCOLS = ["https:", "http:", "data:"]
 
 /** The second is what a website says of a file that it knows nothing about. */
 const PICTURE_TYPE = /^(image\/|(application|binary)\/octet-stream)/
+
+/** The MD5 of each picture that says "image not available", which Google gives for a book without a cover.
+ * calibre has the same list. */
+const NO_COVER_HASHES = [
+  "0de4383ebad0adad5eeb8975cd796657",
+  "a64fa89d7ebc97075c1d363fc5fea71f",
+]
 
 export type Fetch = (address: string, init: RequestInit) => Promise<Response>
 
@@ -38,5 +47,8 @@ export const downloadPicture = async (
     if (size > MAX_SIZE) throw new Error("The picture is too large.")
     chunks.push(chunk)
   }
-  return Buffer.concat(chunks)
+  const picture = Buffer.concat(chunks)
+  if (NO_COVER_HASHES.includes(createHash("md5").update(picture).digest("hex")))
+    throw new Error("The website has no cover of this book.")
+  return picture
 }

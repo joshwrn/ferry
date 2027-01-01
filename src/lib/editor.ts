@@ -30,10 +30,8 @@ export type DetailsHandle = {
   escape: () => boolean
   /** Looks for an unsaved edit of its book, and puts that back in its fields. */
   takeBack: () => void
-  /** Puts values in the fields, as if the user had typed them. */
-  fill: (changes: Changes) => void
-  /** Makes the cover from a picture, as if the user had dropped it. */
-  takePicture: (picture: Picture) => void
+  /** Puts values and a picture in the form, and saves them. */
+  take: (changes: Changes, picture: Picture | null) => void
 }
 
 export type Editor = {

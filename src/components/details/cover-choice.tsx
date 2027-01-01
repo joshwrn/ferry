@@ -1,19 +1,20 @@
 import { useState, type ReactElement, type ReactNode } from "react"
-import type { Book } from "@shared/domain"
+import type { Book, FoundCover } from "@shared/domain"
 
-import {
-  useCoverPictures,
-  usePreview,
-  type CoverOption,
-} from "@/lib/found-covers"
+import { useCoverPictures } from "@/lib/found-covers"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
+import { CoverPreview } from "@/components/details/cover-preview"
+import { Skeleton } from "@/components/ui/skeleton"
 
-const LargeCover = ({ option }: { option: CoverOption }): ReactElement => {
+const LargeCover = ({ option }: { option: FoundCover }): ReactElement => {
   const { small, large } = useCoverPictures(option)
   const [broken, setBroken] = useState<string>()
   return (
     <span className="relative block aspect-2/3 overflow-hidden rounded-lg bg-foreground/5 shadow-edge">
+      {!small && !large && (
+        <Skeleton className="absolute inset-0 rounded-none bg-foreground/10" />
+      )}
       {small && (
         <img
           src={small}
@@ -41,7 +42,7 @@ export const ChosenCover = ({
 }: {
   book: Book
   /** Null is the cover that the book has. */
-  chosen: CoverOption | null
+  chosen: FoundCover | null
 }): ReactElement => (
   // A low window keeps room for the other covers below it.
   <div className="mx-auto w-full max-w-[calc((100vh-18rem)/2)] shrink-0">
@@ -93,45 +94,42 @@ const FoundTile = ({
   onChoose,
   onBroken,
 }: {
-  option: CoverOption
+  option: FoundCover
   label: string
   isChosen: boolean
   onChoose: () => void
   onBroken: () => void
-}): ReactElement => {
-  const { data, isError } = usePreview(option.preview)
-  return (
-    <Tile label={label} isChosen={isChosen} onChoose={onChoose}>
-      <span className="block aspect-2/3 overflow-hidden rounded-md bg-foreground/5 shadow-edge">
-        {(data || isError) && (
-          <img
-            // What could not be downloaded fails here, like what is no picture.
-            src={data ?? "data:,"}
-            alt=""
-            className="size-full animate-in object-cover duration-200 fade-in"
-            onError={onBroken}
-          />
-        )}
-      </span>
-    </Tile>
-  )
-}
+}): ReactElement => (
+  <Tile label={label} isChosen={isChosen} onChoose={onChoose}>
+    <span className="block aspect-2/3 overflow-hidden rounded-md bg-foreground/5 shadow-edge">
+      <CoverPreview address={option.preview} onBroken={onBroken} />
+    </span>
+  </Tile>
+)
+
+const TILES_PER_ROW = 4
+
+/** With the cover that the book has. */
+const MIN_TILES = 3 * TILES_PER_ROW
 
 /** The cover that the book has, and those that a search found. */
 export const CoverChoice = ({
   book,
   options,
+  isSearching,
   chosen,
   onChoose,
   onBroken,
 }: {
   book: Book
-  options: CoverOption[]
+  options: FoundCover[]
+  /** More of them can still come. */
+  isSearching: boolean
   /** Null keeps the cover that the book has. */
-  chosen: CoverOption | null
-  onChoose: (option: CoverOption | null) => void
+  chosen: FoundCover | null
+  onChoose: (option: FoundCover | null) => void
   /** The picture of this one cannot be shown. */
-  onBroken: (option: CoverOption) => void
+  onBroken: (option: FoundCover) => void
 }): ReactElement => (
   <fieldset
     aria-label="Cover"
@@ -154,14 +152,29 @@ export const CoverChoice = ({
       </Tile>
       {options.map((option, index) => (
         <FoundTile
-          key={option.id}
+          key={option.address}
           option={option}
           label={`Cover ${index + 1}, from ${option.source}`}
-          isChosen={chosen?.id === option.id}
+          isChosen={chosen?.address === option.address}
           onChoose={() => onChoose(option)}
           onBroken={() => onBroken(option)}
         />
       ))}
+      {isSearching &&
+        Array.from(
+          { length: Math.max(TILES_PER_ROW, MIN_TILES - 1 - options.length) },
+          (_, index) => (
+            <Skeleton
+              key={index}
+              className="aspect-2/3 rounded-md bg-foreground/10"
+            />
+          ),
+        )}
     </div>
+    {isSearching && (
+      <p role="status" className="sr-only">
+        Searching for covers…
+      </p>
+    )}
   </fieldset>
 )

@@ -13,6 +13,7 @@ import {
   type FolderOffer,
   type FoundDetails,
   type KindleStatus,
+  type LookUpWay,
   type SendResult,
   type Setup,
   type Shelf,
@@ -237,8 +238,13 @@ export class Bookshelf {
   }
 
   /** Searches for a book on the internet, and changes nothing. */
-  public lookUp(id: number): Promise<FoundDetails | null> {
-    return this.calibre.lookUp(this.queryFor(id), this.stopping.lookUp.signal)
+  public async lookUp(id: number, way: LookUpWay): Promise<FoundDetails[]> {
+    const query = this.queryFor(id)
+    if (way === "isbn" && !query.isbn) return []
+    return this.calibre.lookUp(
+      way === "isbn" ? query : { ...query, isbn: null },
+      this.stopping.lookUp.signal,
+    )
   }
 
   /** Searches for books, and adds the descriptions and the tags that they do not have. Nobody looks at
@@ -350,7 +356,7 @@ export class Bookshelf {
   /** False when the search found nothing to add. */
   private async fillInOne(id: number, signal: AbortSignal): Promise<boolean> {
     const { library } = this
-    const found = await this.calibre.lookUp(this.queryFor(id), signal)
+    const [found] = await this.calibre.lookUp(this.queryFor(id), signal)
     const isFilledIn = await runJob(async () => {
       // The job can have waited for another one.
       signal.throwIfAborted()

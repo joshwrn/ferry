@@ -42,8 +42,8 @@ is away.
 With [calibre](https://calibre-ebook.com) in the Applications folder, the app uses its commands for two more things:
 
 - **Other formats**: a MOBI, AZW3, FB2, Word or RTF file is converted to an EPUB when you add it.
-- **Look up details**: finds the description and more of a book, and many covers to choose from. It sends the title, the authors and the ISBN
-  to Google and Open Library, and the title and the first author to Apple Books. With several books selected, it fills in missing descriptions and tags by itself.
+- **Look up details**: finds the description and more of a book, in several editions, and many covers to choose from. It sends the
+  title, the authors and the ISBN to Google, and the title and the first author to Open Library and Apple Books. With several books selected, it fills in missing descriptions and tags by itself.
 
 The app uses the internet only for that, and to get a cover that you drop from a website. **Find on Goodreads**,
 in the menu of a book, opens your browser on a search for its title.

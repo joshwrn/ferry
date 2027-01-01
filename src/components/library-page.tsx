@@ -226,9 +226,8 @@ export const LibraryPage = ({
         book={lookUp.book}
         isOpen={lookUp.isOpen}
         onTake={(values, cover) => {
-          editor.form.current?.fill(values)
-          if (cover) editor.form.current?.takePicture(cover)
-          // So that the keys of Save and Revert work.
+          editor.form.current?.take(values, cover)
+          // So that the keys of Save and Revert work when it could not be saved.
           editor.form.current?.focus()
         }}
         onClose={lookUp.close}

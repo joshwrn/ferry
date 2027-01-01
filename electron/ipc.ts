@@ -10,6 +10,8 @@ import {
 import { z } from "zod"
 
 import {
+  COVER_SITES,
+  LOOK_UP_WAYS,
   SIDES,
   TASKS,
   THEMES,
@@ -52,6 +54,9 @@ const pickPaths = async (options: OpenDialogOptions): Promise<string[]> => {
 
 const Id = z.number().int()
 const Ids = z.array(Id)
+
+const LookUp = z.object({ id: Id, way: z.enum(LOOK_UP_WAYS) })
+const FindCovers = z.object({ id: Id, site: z.enum(COVER_SITES) })
 
 const NullableText = z.string().nullable()
 
@@ -135,10 +140,14 @@ export const registerIpc = (
   handle("downloadPicture", (value) =>
     downloadPicture(z.string().parse(value), net.fetch),
   )
-  handle("lookUp", (value) => bookshelf.lookUp(Id.parse(value)))
-  handle("findCovers", (value) =>
-    findCovers(bookshelf.queryFor(Id.parse(value)), net.fetch),
-  )
+  handle("lookUp", (value) => {
+    const { id, way } = LookUp.parse(value)
+    return bookshelf.lookUp(id, way)
+  })
+  handle("findCovers", (value) => {
+    const { id, site } = FindCovers.parse(value)
+    return findCovers(site, bookshelf.queryFor(id), net.fetch)
+  })
   handle("fillIn", (value) => bookshelf.fillIn(Ids.parse(value)))
   handle("trashBooks", (value) =>
     bookshelf.trash(Ids.parse(value), (file) => shell.trashItem(file)),

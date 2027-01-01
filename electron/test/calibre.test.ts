@@ -39,7 +39,7 @@ const fakeCalibre = (
 ): { applications: string[] } => {
   const programs = at("Applications/calibre.app/Contents/MacOS")
   mkdirSync(programs, { recursive: true })
-  const scripts = { "fetch-ebook-metadata": search, "ebook-convert": convert }
+  const scripts = { "calibre-debug": search, "ebook-convert": convert }
   for (const [name, script] of Object.entries(scripts)) {
     writeFileSync(path.join(programs, name), `#!/bin/sh\n${script}`)
     chmodSync(path.join(programs, name), 0o755)
@@ -50,8 +50,17 @@ const fakeCalibre = (
 const opf = (metadata: string): string =>
   `<?xml version='1.0' encoding='utf-8'?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">${metadata}</metadata></package>`
 
-/** A search that answers with this for every book. */
-const found = (metadata: string): string => `cat <<'END'\n${opf(metadata)}\nEND`
+const COVER = "https://books.google.com/books?id=0&img=1"
+
+/** A search that answers with these for every book. */
+const found = (...matches: string[]): string =>
+  `cat <<'END'\n${JSON.stringify(
+    matches.map((metadata, index) => ({
+      id: String(index),
+      opf: opf(metadata),
+      cover: index === 0 ? COVER : null,
+    })),
+  )}\nEND`
 
 const FAR_FROM_DONE = "exec sleep 20"
 const NOTHING_FOUND = `echo "No results found" >&2\nexit 1`
@@ -226,43 +235,59 @@ describe("A search", () => {
       signal,
     )
 
-  it("gives the details and the cover", async () => {
-    const result = await lookUp(
-      `printf '%s\\n' "$@" > "${at("asked")}"
-      cover="$(printf '%s\\n' "$@" | sed -n 's/^--cover=//p')"
-      # calibre takes the kind of picture from the name.
-      case "$cover" in *.jpg) printf picture > "$cover";; *) exit 1;; esac
+  it("gives each match, and the address of its cover", async () => {
+    const matches = await lookUp(
+      `printf '%s\\n' "$@" | tail -n 1 > "${at("asked")}"
       echo "$CALIBRE_CONFIG_DIRECTORY" > "${at("folder")}"
-      ${found("<dc:title>Emma</dc:title><dc:language>eng</dc:language><dc:date>2003-05-06T05:19:58+00:00</dc:date>")}`,
+      ${found(
+        "<dc:title>Emma</dc:title><dc:language>eng</dc:language><dc:date>2003-05-06T05:19:58+00:00</dc:date>",
+        "<dc:title>Emma (Annotated)</dc:title>",
+      )}`,
     )
 
-    expect(result?.details).toMatchObject({
-      title: "Emma",
-      language: "en",
-      year: "2003",
-    })
-    expect(String(result?.cover)).toBe("picture")
-    // Nothing else may leave the Mac.
-    expect(readFileSync(at("asked"), "utf8").trim().split("\n")).toEqual([
-      "--opf",
-      expect.stringMatching(/^--cover=.+\.jpg$/),
-      "--title=Emma",
-      "--authors=Jane Austen & Ann Other",
-      "--isbn=9780000000002",
-      "--allowed-plugin=Google",
-      "--allowed-plugin=Open Library",
+    expect(matches).toMatchObject([
+      {
+        id: "0",
+        details: { title: "Emma", language: "en", year: "2003" },
+        cover: { preview: COVER, address: `${COVER}&zoom=0` },
+      },
+      { id: "1", details: { title: "Emma (Annotated)" }, cover: null },
     ])
+    // Nothing else may leave the Mac.
+    expect(JSON.parse(readFileSync(at("asked"), "utf8"))).toEqual({
+      title: "Emma",
+      authors: ["Jane Austen", "Ann Other"],
+      identifiers: { isbn: "9780000000002" },
+      allowed_plugins: ["Google"],
+    })
     // The settings of the user's own calibre are left alone.
     expect(readFileSync(at("folder"), "utf8").trim()).toBe(at("calibre"))
     expect(existsSync(at("calibre/plugins"))).toBe(true)
   })
 
+  it.skipIf(!hasCalibre)(
+    "runs in the calibre on this Mac",
+    async () => {
+      // Nothing answers at this address, so the search ends at once and asks no website.
+      for (const name of ["http_proxy", "https_proxy"])
+        vi.stubEnv(name, "http://127.0.0.1:9")
+      vi.spyOn(console, "error").mockImplementationOnce(() => {})
+      const calibre = new Calibre({
+        configFolder: at("calibre"),
+        applications: APPLICATIONS,
+      })
+      await expect(calibre.lookUp(QUERY)).rejects.toThrow(/does not answer/)
+      vi.unstubAllEnvs()
+    },
+    30_000,
+  )
+
   it("gives nothing when there is no such book", async () => {
-    expect(await lookUp(NOTHING_FOUND)).toBeNull()
+    expect(await lookUp(NOTHING_FOUND)).toEqual([])
   })
 
   it("gives no author when calibre found none", async () => {
-    const result = await lookUp(
+    const [result] = await lookUp(
       found("<dc:title>Emma</dc:title><dc:creator>Unknown</dc:creator>"),
     )
     expect(result?.details.authors).toEqual([])
@@ -278,7 +303,7 @@ describe("A search", () => {
       vi.spyOn(console, "error").mockImplementationOnce(() => {})
       await expect(
         lookUp(`echo "${log}" >&2\n${NOTHING_FOUND}`),
-      ).rejects.toThrow(/do not answer/)
+      ).rejects.toThrow(/does not answer/)
     },
   )
 
@@ -298,6 +323,54 @@ describe("A search", () => {
     const calibre = new Calibre({ configFolder: at("c"), applications: [] })
     expect(calibre.isInstalled).toBe(false)
     await expect(calibre.lookUp(QUERY)).rejects.toThrow(/not on this Mac/)
+  })
+})
+
+describe("The two ways to look up a book", () => {
+  const openWith = async (identifier: string) => {
+    await makeEpub(
+      {
+        metadata: `<dc:title>A</dc:title>${identifier}`,
+        files: { "OEBPS/one.xhtml": "A" },
+      },
+      at("Books/A.epub"),
+    )
+    const settings = new SettingsStore(at("data"))
+    settings.set({ libraryFolder: at("Books") })
+    const shelf = new Bookshelf({
+      settings,
+      dataFolder: at("data"),
+      onShelfChanged: () => {},
+      onActivity: () => {},
+      keepCover: async () => {},
+      home: at("home"),
+      volumes: at("Volumes"),
+      ...fakeCalibre(
+        `printf '%s\\n' "$@" | tail -n 1 > "${at("asked")}"\n${found("<dc:title>A</dc:title>")}`,
+      ),
+    })
+    const { books } = await shelf.getShelf()
+    return { shelf, id: books[0]?.id ?? 0 }
+  }
+
+  it("send the ISBN only to search by it", async () => {
+    const { shelf, id } = await openWith(
+      "<dc:identifier>urn:isbn:9780143107712</dc:identifier>",
+    )
+    await shelf.lookUp(id, "isbn")
+    expect(JSON.parse(readFileSync(at("asked"), "utf8"))).toMatchObject({
+      identifiers: { isbn: "9780143107712" },
+    })
+    await shelf.lookUp(id, "title")
+    expect(JSON.parse(readFileSync(at("asked"), "utf8"))).toMatchObject({
+      identifiers: {},
+    })
+  })
+
+  it("search by no ISBN when there is none", async () => {
+    const { shelf, id } = await openWith("")
+    expect(await shelf.lookUp(id, "isbn")).toEqual([])
+    expect(existsSync(at("asked"))).toBe(false)
   })
 })
 
@@ -321,6 +394,7 @@ describe("What is filled in without a look", () => {
     missingDetails(
       { ...details(own), isbn: null },
       {
+        id: "1",
         details: details({
           description: "New",
           tags: ["New"],
@@ -415,7 +489,7 @@ describe("Filling in several books", () => {
   it("goes on after a book for which calibre fails", async () => {
     vi.spyOn(console, "error").mockImplementationOnce(() => {})
     const { shelf, ids } = await open(
-      `case "$*" in *--title=A*) exit 1;; esac\n${FOUND_B}`,
+      `case "$*" in *'"title":"A"'*) exit 1;; esac\n${FOUND_B}`,
     )
 
     expect(await shelf.fillIn(ids)).toEqual({
@@ -474,7 +548,7 @@ describe("Filling in several books", () => {
   it("keeps what it did when the internet goes away", async () => {
     vi.spyOn(console, "error").mockImplementationOnce(() => {})
     const { shelf, ids } = await open(
-      `case "$*" in *--title=C*)\n${NO_INTERNET};; esac\n${FOUND_B}`,
+      `case "$*" in *'"title":"C"'*)\n${NO_INTERNET};; esac\n${FOUND_B}`,
     )
     expect(await shelf.fillIn(ids)).toEqual({
       filledIn: 1,
@@ -506,10 +580,8 @@ describe("Filling in several books", () => {
     expect(books.filter(({ lock }) => lock)).toHaveLength(1)
     await shelf.fillIn(books.map(({ id }) => id))
 
-    expect(readFileSync(at("searches"), "utf8").match(/--title=\S+/g)).toEqual([
-      "--title=A",
-      "--title=B",
-      "--title=C",
-    ])
+    expect(
+      readFileSync(at("searches"), "utf8").match(/"title":"\w+"/g),
+    ).toEqual(['"title":"A"', '"title":"B"', '"title":"C"'])
   })
 })

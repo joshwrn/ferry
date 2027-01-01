@@ -36,10 +36,21 @@ export type Edit = {
   cover: Uint8Array | null
 }
 
-/** What a search on the internet found for a book. */
+/** The sites that are asked for covers. Each is its own search, so a slow one holds up no other. */
+export const COVER_SITES = ["appleBooks", "openLibrary"] as const
+export type CoverSite = (typeof COVER_SITES)[number]
+
+/** By its ISBN, a book is one edition at most, found in a second or two. By its title and authors, it is many,
+ * and takes much longer. */
+export const LOOK_UP_WAYS = ["isbn", "title"] as const
+export type LookUpWay = (typeof LOOK_UP_WAYS)[number]
+
+/** A match: one edition that a search found. */
 export type FoundDetails = {
+  /** The same edition has the same one in each search. */
+  id: string
   details: EditableDetails
-  cover: Uint8Array | null
+  cover: FoundCover | null
 }
 
 /** A cover of some edition of a book, on a website. */
@@ -50,7 +61,7 @@ export type FoundCover = {
   preview: string
   /** The address of the large one. */
   address: string
-  /** The title and the author are the same, and not only alike. */
+  /** It is of this book, and not only of one like it. */
   isSure: boolean
 }
 

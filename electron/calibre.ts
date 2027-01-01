@@ -4,9 +4,10 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { promisify } from "node:util"
 
+import { z } from "zod"
+
 import type { FoundDetails } from "../shared/domain.ts"
 import { readEpub, readOpf, writeEpub } from "./epub/index.ts"
-import { inTemporaryFolder } from "./files.ts"
 
 /** calibre would split a name with "and" in it into two people, and shrink a large cover. */
 const TWEAKS = JSON.stringify({
@@ -14,8 +15,40 @@ const TWEAKS = JSON.stringify({
   maximum_cover_size: [10_000, 10_000],
 })
 
-/** The two that answer in seconds. With all of them, a search takes most of a minute. */
-const SOURCES = ["Google", "Open Library"]
+const NOTHING_FOUND = "No results found"
+
+/** What `fetch-ebook-metadata` does, but for every match and not only the first. It gives the address of each
+ * cover, and not the picture. */
+const SEARCH = `
+import json, sys
+from io import BytesIO
+from threading import Event
+from calibre.customize.ui import metadata_plugins
+from calibre.ebooks.metadata.opf2 import metadata_to_opf
+from calibre.ebooks.metadata.sources.base import create_log
+from calibre.ebooks.metadata.sources.identify import identify
+from calibre.ebooks.metadata.sources.update import patch_plugins
+
+patch_plugins()
+log = BytesIO()
+matches = identify(create_log(log), Event(), timeout=30, **json.loads(sys.argv[-1]))
+if not matches:
+    sys.exit(log.getvalue().decode("utf-8", "replace") + "\\n${NOTHING_FOUND}")
+google = next(p for p in metadata_plugins(["identify"]) if p.name == "Google")
+answer = []
+# calibre runs this inside a function, where a comprehension of a Python before 3.12 does not see these names.
+for match in matches:
+    answer.append({
+        "id": match.identifiers["google"],
+        "opf": metadata_to_opf(match).decode("utf-8"),
+        "cover": google.get_cached_cover_url(match.identifiers),
+    })
+print(json.dumps(answer))
+`
+
+const Matches = z.array(
+  z.object({ id: z.string(), opf: z.string(), cover: z.url().nullable() }),
+)
 
 const MINUTE = 60_000
 
@@ -31,7 +64,7 @@ const NO_ANSWER = /urlopen|HTTP Error|timed out/
 export class NoAnswerError extends Error {
   public constructor() {
     super(
-      "Google and Open Library do not answer. Check your internet connection, or try again later.",
+      "Google does not answer. Check your internet connection, or try again later.",
     )
   }
 }
@@ -53,6 +86,33 @@ const shortCode = (language: string | null): string | null => {
 
 export const withoutUnknown = (authors: string[]): string[] =>
   authors.filter((author) => author !== UNKNOWN)
+
+const readMatch = ({
+  id,
+  opf,
+  cover,
+}: z.infer<typeof Matches>[number]): FoundDetails => {
+  const { isbn: _, ...details } = readOpf(opf)
+  return {
+    id,
+    details: {
+      ...details,
+      authors: withoutUnknown(details.authors),
+      language: shortCode(details.language),
+    },
+    cover:
+      cover === null
+        ? null
+        : {
+            source: "Google",
+            preview: cover,
+            // The largest that Google has.
+            address: `${cover}&zoom=0`,
+            // The dialog leaves out the cover of a match that seems to be another book.
+            isSure: true,
+          },
+  }
+}
 
 const outputOf = (error: unknown): string =>
   error instanceof Error && "stderr" in error ? String(error.stderr) : ""
@@ -108,49 +168,36 @@ export class Calibre {
     })
   }
 
-  /** Searches for a book on the internet. Null when there is none like it. */
+  /** Searches for a book on the internet. Gives every match, the best one first. */
   public async lookUp(
     { title, authors, isbn }: LookUpQuery,
     signal?: AbortSignal,
-  ): Promise<FoundDetails | null> {
-    const program = this.find("fetch-ebook-metadata")
-    return inTemporaryFolder(async (folder) => {
-      // calibre takes the kind of picture from the name.
-      const cover = path.join(folder, "cover.jpg")
-      try {
-        const opf = await this.run(
-          program,
-          [
-            "--opf",
-            `--cover=${cover}`,
-            `--title=${title}`,
-            `--authors=${authors.join(" & ")}`,
-            ...(isbn ? [`--isbn=${isbn}`] : []),
-            ...SOURCES.map((source) => `--allowed-plugin=${source}`),
-          ],
-          { timeout: MINUTE, signal },
-        )
-        const { isbn: _, ...details } = readOpf(opf)
-        return {
-          details: {
-            ...details,
-            authors: withoutUnknown(details.authors),
-            language: shortCode(details.language),
-          },
-          cover: await readFile(cover).catch(() => null),
-        }
-      } catch (error) {
-        signal?.throwIfAborted()
-        const output = outputOf(error)
-        // Without an answer it also says that it found nothing. Only its log tells the two apart.
-        const isAnswered = !NO_ANSWER.test(output) && !wasTooSlow(error)
-        if (isAnswered && output.includes("No results found")) return null
-        console.error(error)
-        throw isAnswered
-          ? new Error("calibre could not finish the search.")
-          : new NoAnswerError()
-      }
-    })
+  ): Promise<FoundDetails[]> {
+    const query = {
+      title,
+      authors,
+      identifiers: isbn ? { isbn } : {},
+      allowed_plugins: ["Google"],
+    }
+    const program = this.find("calibre-debug")
+    try {
+      const answer = await this.run(
+        program,
+        ["--command", SEARCH, "--", JSON.stringify(query)],
+        { timeout: MINUTE, signal },
+      )
+      return Matches.parse(JSON.parse(answer)).map(readMatch)
+    } catch (error) {
+      signal?.throwIfAborted()
+      const output = outputOf(error)
+      // Without an answer it also finds nothing. Only its log tells the two apart.
+      const isAnswered = !NO_ANSWER.test(output) && !wasTooSlow(error)
+      if (isAnswered && output.includes(NOTHING_FOUND)) return []
+      console.error(error)
+      throw isAnswered
+        ? new Error("calibre could not finish the search.")
+        : new NoAnswerError()
+    }
   }
 
   private get programs(): string | undefined {

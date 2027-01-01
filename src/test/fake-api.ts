@@ -100,7 +100,7 @@ export const installFakeApi = (
     addDropped: vi.fn(async () => NOTHING_ADDED),
     updateBook: vi.fn(async () => {}),
     downloadPicture: vi.fn(async () => new Uint8Array([7])),
-    lookUp: vi.fn(async () => null),
+    lookUp: vi.fn(async () => []),
     findCovers: vi.fn(async () => []),
     fillIn: vi.fn(async () => ({
       filledIn: 0,

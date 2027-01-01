@@ -13,6 +13,7 @@ import {
   type DetailsValues,
 } from "@/lib/details-values"
 import { SAVE_KEY, type DetailsHandle, type Editor } from "@/lib/editor"
+import type { Picture } from "@/lib/fit-cover"
 import { useNewCover, type NewCover } from "@/lib/new-cover"
 import { reasonOf } from "@/lib/reason"
 import { useLiveRef } from "@/lib/use-live-ref"
@@ -51,12 +52,19 @@ export const useDetailsForm = (
 
   const update = useMutation({
     mutationKey: SAVE_KEY,
-    mutationFn: async (): Promise<boolean> => {
-      if (!(await form.trigger(undefined, { shouldFocus: true }))) return false
-      const sent = form.getValues()
+    /** With names, it checks and saves only those fields. */
+    mutationFn: async (names?: (keyof Changes)[]): Promise<boolean> => {
+      if (!(await form.trigger(names, { shouldFocus: true }))) return false
+      const changes = Object.entries(findChanges()).filter(
+        ([name]) => !names || names.includes(name as keyof Changes),
+      )
+      const sent: Changes = Object.fromEntries(changes)
       try {
-        const updated = await editor.save(book, changesBetween(saved, sent))
-        const typedSince = changesBetween(sent, form.getValues())
+        const updated = await editor.save(book, sent)
+        const typedSince = changesBetween(
+          { ...saved, ...sent },
+          form.getValues(),
+        )
         startFrom(valuesOf(updated ?? book))
         type(typedSince)
         return true
@@ -64,6 +72,34 @@ export const useDetailsForm = (
         form.setError("root", { message: reasonOf(error) })
         return false
       }
+    },
+  })
+
+  /** Not what the user has typed while the picture came, which is theirs to save. A book that has no author
+   * can also get a new cover this way. */
+  const saveTaken = useLiveRef(
+    async (names: (keyof Changes)[]): Promise<void> => {
+      const changes = findChanges()
+      if (names.some((name) => name in changes)) await update.mutateAsync(names)
+    },
+  )
+  const take = useMutation({
+    mutationKey: SAVE_KEY,
+    mutationFn: async ({
+      changes,
+      picture,
+    }: {
+      changes: Changes
+      picture: Picture | null
+    }) => {
+      type(changes)
+      // One that cannot be had says so at the cover, and the details are still saved.
+      if (picture && book.coverType)
+        await newCover.make(picture, book.coverType)
+      const names = Object.keys(changes) as (keyof Changes)[]
+      // Leaving has saved the details, and then the cover.
+      if (!hasLeft.current)
+        await saveTaken.current(picture ? [...names, "cover"] : names)
     },
   })
 
@@ -99,16 +135,13 @@ export const useDetailsForm = (
     form,
     handle: {
       hasChanges: () => !isEmpty(findChanges()),
-      save: async () => isEmpty(findChanges()) || update.mutateAsync(),
+      save: async () => isEmpty(findChanges()) || update.mutateAsync(undefined),
       discard: () => {
         newCover.cancel()
         startFrom(saved)
       },
       takeBack,
-      fill: type,
-      takePicture: (picture) => {
-        if (book.coverType) newCover.make(picture, book.coverType)
-      },
+      take: (changes, picture) => take.mutate({ changes, picture }),
     },
     isSaving: update.isPending,
     newCover,

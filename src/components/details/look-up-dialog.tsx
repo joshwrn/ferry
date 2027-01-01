@@ -1,14 +1,23 @@
-import { useState, type ReactElement, type ReactNode } from "react"
-import { ArrowRightIcon, Loader2Icon } from "lucide-react"
+import { useRef, useState, type ReactElement, type ReactNode } from "react"
+import {
+  ArrowRightIcon,
+  CircleCheckIcon,
+  Loader2Icon,
+  SearchXIcon,
+  TriangleAlertIcon,
+  type LucideIcon,
+} from "lucide-react"
 import type { Book } from "@shared/domain"
 
+import { useCoverPick } from "@/lib/cover-pick"
 import type { Changes } from "@/lib/details-values"
 import type { Picture } from "@/lib/fit-cover"
-import { useFoundCovers, type CoverOption } from "@/lib/found-covers"
-import { isOtherBook, useFindings, type Finding } from "@/lib/look-up"
+import { useFoundCovers } from "@/lib/found-covers"
+import { isOtherBook, useMatches, type Finding } from "@/lib/look-up"
 import { reasonOf } from "@/lib/reason"
 import { cn } from "@/lib/utils"
 import { ChosenCover, CoverChoice } from "@/components/details/cover-choice"
+import { OtherMatches } from "@/components/details/other-matches"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -20,14 +29,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-const textForUse = (details: number, hasCover: boolean): string => {
+const textForTaking = (details: number, hasCover: boolean): string => {
   const some = details === 1 ? "1 detail" : `${details} details`
-  if (!hasCover) return details === 0 ? "Use details" : `Use ${some}`
-  return details === 0 ? "Use cover" : `Use cover and ${some}`
+  if (details === 0) return hasCover ? "Use cover" : "Use"
+  return hasCover ? `Use cover and ${some}` : `Use ${some}`
 }
 
 const COLUMNS =
-  "grid grid-cols-[6.5rem_minmax(0,1fr)_1rem_minmax(0,1fr)] gap-x-2"
+  "grid grid-cols-[6.5rem_minmax(0,1fr)_1rem_minmax(0,1.3fr)] gap-x-2 lg:grid-cols-[6.5rem_minmax(0,1fr)_1rem_minmax(0,1fr)]"
 
 const Value = ({
   value,
@@ -89,18 +98,28 @@ const Row = ({
   </label>
 )
 
-/** calibre says nothing until it is done, so there is no progress to show. */
-const Searching = (): ReactElement => (
-  <div role="status" className="flex flex-col items-center py-24 text-center">
-    <Loader2Icon
+/** What stands in the middle of the dialog when there are no details to show. */
+const Message = ({
+  icon: Icon,
+  iconClassName,
+  text,
+  hint,
+  ...props
+}: {
+  icon: LucideIcon
+  iconClassName?: string
+  text: string
+  hint?: string
+  role?: "status" | "alert"
+}): ReactElement => (
+  <div {...props} className="flex flex-col items-center py-24 text-center">
+    <Icon
       aria-hidden
-      className="mb-4 size-6 animate-spin text-muted-foreground"
+      className={cn("mb-4 size-6 text-muted-foreground", iconClassName)}
       strokeWidth={1.5}
     />
-    <p>Searching for details…</p>
-    <p className="text-xs text-muted-foreground">
-      This usually takes 10 to 20 seconds.
-    </p>
+    <p className="max-w-full text-balance wrap-anywhere select-text">{text}</p>
+    {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
   </div>
 )
 
@@ -114,62 +133,47 @@ const LookUpContent = ({
   onTake: (values: Changes, cover: Picture | null) => void
   onClose: () => void
 }): ReactElement => {
-  const foundDetails = useFindings(book)
-  const { data, error, isFetching } = foundDetails
+  const matches = useMatches(book)
   const foundCovers = useFoundCovers(book)
+  const scroller = useRef<HTMLDivElement>(null)
+  // Undefined shows the first one.
+  const [pickedMatchId, setPickedMatchId] = useState<string>()
   const [choices, setChoices] = useState<Record<string, boolean>>({})
-  // Undefined until the user picks. Null keeps the cover that the book has.
-  const [pickedCover, setPickedCover] = useState<CoverOption | null>()
-  const [brokenCovers, setBrokenCovers] = useState<ReadonlySet<string>>(
-    new Set(),
-  )
-  const findings = data?.details ?? []
-  const isOther = isOtherBook(findings)
+  const match =
+    matches.results.find(({ id }) => id === pickedMatchId) ?? matches.results[0]
+  const findings = match?.findings ?? []
+  // Nobody picks another book by accident.
+  const isOther = pickedMatchId === undefined && isOtherBook(findings)
   // What the book has already was chosen by somebody, and what a search finds is often another edition.
   const isTaken = ({ label, now }: Finding): boolean =>
     choices[label] ?? (now === "" && !isOther)
   const taken = findings.filter(isTaken)
 
-  const covers = [
-    ...(foundCovers.data ?? []),
-    // The covers from the websites go first, and would push this one away from under the pointer.
-    ...(data?.cover && !isOther && foundCovers.isFetched ? [data.cover] : []),
-  ].filter(({ id }) => !brokenCovers.has(id))
-  const firstCover = book.coverKey
-    ? null
-    : (covers.find(({ isSure }) => isSure) ?? null)
-  const chosenCover =
-    pickedCover === undefined || (pickedCover && !covers.includes(pickedCover))
-      ? firstCover
-      : pickedCover
-  const useText =
-    findings.length === 0
-      ? "Use cover"
-      : textForUse(taken.length, chosenCover !== null)
-  const hasChoices = findings.length > 0 || covers.length > 0
+  const { covers, chosen, pick, dropBroken } = useCoverPick(book, {
+    found: foundCovers.results,
+    ofMatch: match && book.coverType && !isOther ? match.cover : null,
+    isMatchPicked: pickedMatchId !== undefined,
+  })
+  const hasChoices =
+    findings.length > 0 || covers.length > 0 || matches.results.length > 1
 
-  const failed = [foundDetails, foundCovers].filter(
-    (search) => search.isError && !search.isFetching,
-  )
+  const failed = [matches, foundCovers].filter(({ error }) => error)
 
   const renderCovers = (): ReactNode => {
-    if (covers.length > 0)
+    if (!book.coverType) return null
+    // The match can have a cover too. Without this, "No covers found." would show before it is there.
+    const isSearching =
+      foundCovers.isFetching || (covers.length === 0 && matches.isFetching)
+    if (covers.length > 0 || isSearching)
       return (
         <CoverChoice
           book={book}
           options={covers}
-          chosen={chosenCover}
-          onChoose={setPickedCover}
-          onBroken={({ id }) =>
-            setBrokenCovers((broken) => new Set(broken).add(id))
-          }
+          isSearching={isSearching}
+          chosen={chosen}
+          onChoose={pick}
+          onBroken={dropBroken}
         />
-      )
-    if (!book.coverType) return null
-    // calibre can find a cover too. Without this, "No covers found." would show before it is done.
-    if (isFetching || foundCovers.isFetching)
-      return (
-        <p className="text-xs text-muted-foreground">Searching for covers…</p>
       )
     if (foundCovers.error)
       return (
@@ -181,35 +185,66 @@ const LookUpContent = ({
   }
 
   const renderDetails = (): ReactNode => {
-    if (isFetching) return <Searching />
-    if (error)
+    if (!match) {
+      if (matches.isFetching)
+        // calibre says nothing until it is done, so there is no progress to show.
+        return (
+          <Message
+            role="status"
+            icon={Loader2Icon}
+            iconClassName="animate-spin"
+            text="Searching for details…"
+            hint="This can take 20 seconds."
+          />
+        )
+      if (matches.error)
+        return (
+          <Message
+            role="alert"
+            icon={TriangleAlertIcon}
+            iconClassName="text-destructive"
+            text={reasonOf(matches.error)}
+          />
+        )
       return (
-        <p role="alert" className="pt-4 text-destructive select-text">
-          {reasonOf(error)}
-        </p>
+        <Message
+          icon={SearchXIcon}
+          text="Nothing found for the details."
+          hint="Check the title and the author, and search again."
+        />
       )
-    if (!data)
-      return (
-        <p className="pt-4">
-          Nothing found for the details. Check the title and the author, and
-          search again.
-        </p>
-      )
-    if (findings.length === 0)
-      return (
-        <p className="pt-4">
-          Nothing new found. The book has all the details already.
-        </p>
-      )
+    }
     return (
       <>
         <div
-          aria-hidden
-          className={`${COLUMNS} sticky top-0 z-10 border-b border-border/60 bg-popover pt-4 pb-2 text-xs font-medium`}
+          className={`${COLUMNS} sticky top-0 z-10 h-13 items-center border-b border-border/60 bg-popover pt-2 text-xs font-medium`}
         >
-          <span className="col-start-2 px-3">In the book now</span>
-          <span className="col-start-4 px-3">Found online</span>
+          <span aria-hidden className="col-start-2 px-3">
+            In the book now
+          </span>
+          <span className="col-start-4 flex items-center justify-between gap-2 pl-3">
+            <span aria-hidden className="whitespace-nowrap">
+              Found online
+            </span>
+            <OtherMatches
+              matches={matches.results}
+              shown={match}
+              isSearching={matches.isFetching}
+              onRetry={matches.hasFailed ? matches.retry : null}
+              onShow={(id) => {
+                setPickedMatchId(id)
+                if (scroller.current) scroller.current.scrollTop = 0
+              }}
+            />
+          </span>
         </div>
+        {findings.length === 0 && (
+          <Message
+            icon={CircleCheckIcon}
+            text="Nothing new found."
+            hint="The book has all the details already."
+          />
+        )}
         <div className="divide-y divide-border/60">
           {findings.map((finding) => (
             <Row
@@ -235,20 +270,19 @@ const LookUpContent = ({
         >
           Look up “{book.name}”
         </DialogTitle>
-        {hasChoices && (
-          <DialogDescription>
-            From Google, Open Library and Apple Books. What they find is often
-            another edition.
-          </DialogDescription>
-        )}
+        <DialogDescription>
+          From Google, Open Library and Apple Books. What they find is often
+          another edition.
+        </DialogDescription>
       </DialogHeader>
       <div className="-mx-4 -mb-4 grid min-h-0 grid-cols-[12rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-6 border-t border-border/60 px-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3 overflow-y-clip pt-4 pb-4">
           <p className="text-xs font-medium">Cover</p>
-          <ChosenCover book={book} chosen={chosenCover} />
+          <ChosenCover book={book} chosen={chosen} />
           {renderCovers()}
         </div>
         <div
+          ref={scroller}
           // Without the scroll padding, the keyboard could reach a checkbox that the header covers.
           className="-mr-4 -ml-2 min-h-0 scroll-pt-14 scroll-pb-8 overflow-y-auto [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] pr-4 pb-6 pl-2"
         >
@@ -257,13 +291,13 @@ const LookUpContent = ({
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
-          {isFetching || hasChoices ? "Cancel" : "Close"}
+          {matches.isFetching || hasChoices ? "Cancel" : "Close"}
         </Button>
         {failed.length > 0 && (
           <Button
             variant={hasChoices ? "outline" : "default"}
             onClick={() => {
-              for (const search of failed) void search.refetch()
+              for (const search of failed) search.retry()
             }}
           >
             Try again
@@ -271,16 +305,17 @@ const LookUpContent = ({
         )}
         {hasChoices && (
           <Button
-            disabled={taken.length === 0 && !chosenCover}
+            disabled={taken.length === 0 && !chosen}
             onClick={() => {
               onTake(
                 Object.assign({}, ...taken.map(({ values }) => values)),
-                chosenCover?.picture ?? null,
+                // The small one is better than nothing.
+                chosen && [chosen.address, chosen.preview],
               )
               onClose()
             }}
           >
-            {useText}
+            {textForTaking(taken.length, chosen !== null)}
           </Button>
         )}
       </DialogFooter>
@@ -288,8 +323,7 @@ const LookUpContent = ({
   )
 }
 
-/** Shows what a search found beside what the book has. What the user takes goes in the form, and is saved
- * from there. */
+/** Shows what a search found beside what the book has. What the user takes is saved in the book. */
 export const LookUpDialog = ({
   book,
   isOpen,
@@ -304,7 +338,8 @@ export const LookUpDialog = ({
   <Dialog open={isOpen} onOpenChange={onClose}>
     <DialogContent
       showCloseButton={false}
-      className="flex max-h-[min(calc(100vh-2rem),50rem)] flex-col sm:max-w-[min(64rem,calc(100%-2rem))]"
+      // A fixed height, or it would change with each match, and the buttons with it.
+      className="flex h-[min(calc(100vh-2rem),50rem)] flex-col sm:max-w-[min(64rem,calc(100%-2rem))]"
     >
       {book && <LookUpContent book={book} onTake={onTake} onClose={onClose} />}
     </DialogContent>
