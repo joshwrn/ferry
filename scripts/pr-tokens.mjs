@@ -42,8 +42,8 @@ const costOf = ({ model, usage }) => {
   const cacheWrite = usage.cache_creation_input_tokens ?? 0
   const cacheRead = usage.cache_read_input_tokens ?? 0
   const prompt = usage.input_tokens + cacheWrite + cacheRead
-  const usedNoTokens = prompt + usage.output_tokens === 0
-  if (usedNoTokens) return 0
+  const didUseTokens = prompt + usage.output_tokens > 0
+  if (!didUseTokens) return 0
   const price = PRICES[model.replace(/\[.*\]$/, "")]
   if (!price) return Number.NaN
   const cacheWrite1h = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0
@@ -158,8 +158,9 @@ const formatCount = (count) => count.toLocaleString("en-US")
 const formatCost = (cost) => (Number.isNaN(cost) ? "?" : `$${cost.toFixed(2)}`)
 
 const formatSeconds = (seconds) => {
-  const minutes = Math.floor(seconds / 60)
-  const rest = Math.round(seconds % 60)
+  const whole = Math.round(seconds)
+  const minutes = Math.floor(whole / 60)
+  const rest = whole % 60
   return minutes > 0 ? `${minutes}m ${rest}s` : `${rest}s`
 }
 
@@ -247,6 +248,7 @@ const newestMarkedSession = () => {
     "projects",
     process.cwd().replace(/[^a-zA-Z0-9]/g, "-"),
   )
+  if (!existsSync(dir)) return undefined
   return readdirSync(dir)
     .filter((file) => file.endsWith(".jsonl"))
     .map((file) => join(dir, file))
@@ -290,15 +292,19 @@ const readSubagents = (session, sessionEntries) => {
 
 if (process.argv[1]?.endsWith("pr-tokens.mjs")) {
   const session = process.argv[2] ?? newestMarkedSession()
-  if (!session) {
-    console.error('No session of this directory has a "pr-stage:" marker')
+  const sessionEntries = session ? readResponses(session) : []
+  const markers = findMarkers(sessionEntries)
+  if (markers.length === 0) {
+    console.error(
+      `No "pr-stage:" marker in ${session ?? "a session of this folder"}`,
+    )
     process.exit(1)
   }
-  const sessionEntries = readResponses(session)
+  console.error(`Read ${session}`)
   console.log(
     toTable(
       tallySteps(
-        findMarkers(sessionEntries),
+        markers,
         sessionEntries,
         readSubagents(session, sessionEntries),
       ),

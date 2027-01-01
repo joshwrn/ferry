@@ -95,8 +95,8 @@ describe("pr-tokens", () => {
       marker("1 commit", "2026-01-01T00:00:01Z"),
       response("opens the run", "2026-01-01T00:00:01Z", 5),
     ]
-    const [check] = tallySteps(findMarkers(entries), entries, [])
-    assert.equal(check.output, 5)
+    const [commit] = tallySteps(findMarkers(entries), entries, [])
+    assert.equal(commit.output, 5)
   })
 
   it("names every model and effort that answered in a step", () => {
@@ -277,9 +277,9 @@ describe("pr-tokens", () => {
         },
       }),
     ]
-    const [check] = tallySteps(findMarkers(entries), entries, [])
-    assert.equal(check.cost, 20)
-    assert.equal(check.model, "opus, <synthetic>")
+    const [commit] = tallySteps(findMarkers(entries), entries, [])
+    assert.equal(commit.cost, 20)
+    assert.equal(commit.model, "opus, <synthetic>")
   })
 
   it("times a step to the next marker, and the last to the session's last response", () => {
@@ -299,5 +299,14 @@ describe("pr-tokens", () => {
       "medium",
       "1m 30s",
     ])
+  })
+
+  it("carries a fraction of a second into the next minute", () => {
+    const entries = [
+      marker("1 commit", "2026-01-01T00:00:00.000Z"),
+      response("last", "2026-01-01T00:01:59.700Z", 1),
+    ]
+    const steps = tallySteps(findMarkers(entries), entries, [])
+    assert.equal(cellsOf(toTable(steps))[1][3], "2m 0s")
   })
 })
