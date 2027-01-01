@@ -47,7 +47,7 @@ radius.
 - **The blue button is glass**, as on macOS: `shadow-glass` puts light in its rim, most at the top left and the
   bottom right. The light stays at the edge, because the text needs the plain blue behind it. It goes while the
   button has the focus.
-- **The rest is flat.** A button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
+- **The rest is flat.** Any other button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
 - **A long text is text until the user clicks in it** (`description-field.tsx`). Then the box of a field opens
   around it, and no letter moves. It is cut after six lines, with "Read more" below it.
 
