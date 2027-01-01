@@ -1,0 +1,14 @@
+# Invariants: do not break these
+
+1. **The EPUB is the truth.** There is no database. Names and folders are made from the EPUB's details
+   and never read back as details. Everything in `userData` except `settings.json` can be deleted and
+   is rebuilt.
+2. **A book file is replaced whole or not at all.** A new file is written beside its place under a
+   temporary name, flushed, and renamed. One function is allowed to overwrite a book, and one never does.
+3. **A book on the Kindle is overwritten only by a book with the same text key**, and never renamed,
+   moved or deleted. KOReader finds the reading position by the path, and stores it as a place in the
+   chapters. The one exception is "Replace the Kindle's copy", which the user confirms.
+4. **One job touches book files at a time.** A job looks at the disk after it starts, never before.
+5. **The page cannot name a file.** It sends the number that main gave to a book, and main looks up the
+   path.
+6. **A book's own HTML is never put in the page.**

@@ -36,6 +36,10 @@
       "enabled": false
     }
   },
+  "tailwind": {
+    "stylesheet": "./src/index.css",
+    "mergeFunctions": ["cn"]
+  },
   "assist": {
     "enabled": false
   },
@@ -43,6 +47,9 @@
     "enabled": true,
     "rules": {
       "preset": "none",
+      "nursery": {
+        "useTailwindSortedClasses": "error"
+      },
       "complexity": {
         "noStaticOnlyClass": "warn",
         "noUselessConstructor": "error",
