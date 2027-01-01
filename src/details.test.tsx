@@ -88,7 +88,6 @@ const openDetails = async (name = "Dune", shelf?: Shelf) => {
 
 beforeEach(() => {
   localStorage.clear()
-  localStorage.setItem("more", "open")
 })
 
 describe("The panel", () => {
@@ -190,6 +189,26 @@ describe("The panel", () => {
       expect(isCut()).toBe(false)
       expect(button("Read more")).toBeNull()
     })
+  })
+
+  it("is as wide as the user makes it, also the next time", async () => {
+    const { user } = await openDetails()
+    const edge = (): HTMLElement =>
+      screen.getByRole("separator", { name: "Width of the details" })
+    const width = (): string | null => edge().getAttribute("aria-valuenow")
+    act(() => edge().focus())
+    await user.keyboard("{ArrowLeft}{ArrowLeft}")
+    expect(width()).toBe("360")
+    expect(panel().style.width).toContain("360px")
+
+    await user.keyboard("{Meta>}i{/Meta}")
+    await user.keyboard("{Meta>}i{/Meta}")
+    expect(width()).toBe("360")
+    act(() => edge().focus())
+    await user.keyboard("{ArrowRight>20/}")
+    expect(width()).toBe("280")
+    await user.dblClick(edge())
+    expect(width()).toBe("320")
   })
 
   it("follows the selection, and counts several books", async () => {

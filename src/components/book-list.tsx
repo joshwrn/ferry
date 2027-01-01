@@ -252,7 +252,7 @@ export const BookList = ({
     <BookMenu commands={commands}>
       <div
         ref={scroller}
-        className="@container min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-6 pt-2 pb-8"
+        className="fade-top @container min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-8"
         onClick={({ target, currentTarget }) => {
           if (target === currentTarget || target === list.current)
             selection.clear()
@@ -277,7 +277,7 @@ export const BookList = ({
           className={cn(
             "grid",
             view === "grid"
-              ? "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-7 pt-1"
+              ? "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-7"
               : "grid-cols-1",
           )}
         >

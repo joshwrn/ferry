@@ -99,7 +99,7 @@ opaque. `[data-transparent]` in `index.css` gives `--page-surface` an alpha.
 - **The window is one plane.** `drop-zone.tsx` paints `--page-surface` once, behind the toolbar, the page and
   the status bar. No surface inside it fills with `bg-page-surface` again: on a translucent
   page a second coat doubles the tint and draws a darker box.
-- **A fade over scrolled content is a mask, not a gradient of the page fill.** A gradient from a
+- **A fade over scrolled content is a mask, not a gradient of the page fill.** `fade-top` is the one at the top. A gradient from a
   translucent fill draws a darker band and still shows the content through it.
 - **No `backdrop-blur` over the page.** Chromium draws the blurred backdrop over the sharp one, so over a
   translucent page the sharp text shows through its own blur, like a glow. The scrim of a dialog only

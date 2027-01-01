@@ -4,11 +4,13 @@ import type { Book } from "@shared/domain"
 import type { BookCommand } from "@/lib/book-commands"
 import { countBooks } from "@/lib/count-books"
 import type { Editor } from "@/lib/editor"
+import { usePanelWidth } from "@/lib/panel-width"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
 import { BookSummary } from "@/components/details/book-summary"
 import { CommandButtons } from "@/components/details/command-buttons"
 import { DetailsForm } from "@/components/details/details-form"
+import { ResizeHandle } from "@/components/details/resize-handle"
 
 /** How the covers of a few books lie on each other, the first on top. */
 const PILE = ["z-2", "z-1 translate-x-5 rotate-6", "-translate-x-5 -rotate-6"]
@@ -61,6 +63,7 @@ export const DetailsPanel = ({
   commands: BookCommand[]
   editor: Editor
 }): ReactElement => {
+  const { width, cssWidth, resize, reset } = usePanelWidth()
   const renderContent = (): ReactElement => {
     const [book, second] = books
     if (!book)
@@ -88,8 +91,10 @@ export const DetailsPanel = ({
         event.preventDefault()
         editor.close()
       }}
-      className="flex w-80 shrink-0 animate-in flex-col border-l border-border/60 duration-200 fade-in slide-in-from-right-4"
+      style={{ width: cssWidth }}
+      className="relative flex shrink-0 animate-in flex-col border-l border-border/60 duration-200 fade-in slide-in-from-right-4"
     >
+      <ResizeHandle width={width} onResize={resize} onReset={reset} />
       {renderContent()}
     </aside>
   )

@@ -18,3 +18,8 @@ afterEach(() => {
 
 // jsdom has no layout, so it has no scrolling either.
 Element.prototype.scrollIntoView = () => {}
+window.ResizeObserver ??= class {
+  public observe(): void {}
+  public unobserve(): void {}
+  public disconnect(): void {}
+}

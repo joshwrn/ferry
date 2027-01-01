@@ -44,8 +44,8 @@ const createWindow = (settings: SettingsStore): void => {
     show: false,
     title: "Better Calibre",
     titleBarStyle: "hiddenInset",
-    // The toolbar (`components/toolbar.tsx`) is 48px high and leaves room for the lights.
-    trafficLightPosition: { x: 18, y: 17 },
+    // The toolbar (`components/toolbar.tsx`) leaves room for the lights, and its buttons have their middle at 28px.
+    trafficLightPosition: { x: 18, y: 21 },
     // The page is a tint over the vibrancy. Without a transparent background, Chromium would paint
     // its own opaque one over it.
     backgroundColor: "#00000000",

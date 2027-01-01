@@ -80,7 +80,6 @@ describe("Looking up a book", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(main.api.updateBook).not.toHaveBeenCalled()
-    // It is under More details, which was closed.
     expect(screen.getByRole("textbox", { name: "Year" })).toHaveValue("2018")
     await main.user.click(screen.getByRole("button", { name: /^Save/ }))
     await waitFor(() =>
