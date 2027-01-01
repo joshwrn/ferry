@@ -1,0 +1,32 @@
+{
+  "name": "better-calibre",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Better Calibre, as a desktop app",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "postinstall": "install-electron",
+    "dev": "vite",
+    "build": "bun run typecheck && vite build",
+    "start": "electron .",
+    "dist": "bun run build && electron-builder",
+    "typecheck": "tsc -b",
+    "lint": "biome lint",
+    "format": "biome format --write",
+    "format:check": "biome format"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-electron": "^1.2.0"
+  }
+}
