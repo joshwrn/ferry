@@ -314,22 +314,20 @@ describe("Choosing a cover", () => {
       return found as HTMLImageElement
     })
     fireEvent.error(picture)
-    expect(choices()).toHaveLength(12)
+    expect(choices()).toHaveLength(21)
     expect(choice(/^Cover 2,/)).toBeChecked()
     await use(main)
     expect(main.api.downloadPicture).toHaveBeenLastCalledWith(cover(3).address)
   })
 
-  it("shows three rows, and all of them when asked", async () => {
+  it("shows every cover, and the one that calibre found last", async () => {
     const main = await openCovers()
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
-    expect(choices()).toHaveLength(12)
-    // With the one that calibre found.
-    await main.user.click(
-      screen.getByRole("button", { name: "Show all 21 covers" }),
-    )
+
+    // With the one that the book has.
     expect(choices()).toHaveLength(22)
+    expect(choices().at(-1)).toHaveAccessibleName("Cover 21, from calibre")
   })
 
   it("does not search for a book that can have no other cover", async () => {
@@ -373,7 +371,7 @@ describe("Choosing a cover", () => {
     await screen.findByText("Emma (Annotated)")
     await main.user.click(screen.getByRole("button", { name: "Try again" }))
 
-    await waitFor(() => expect(choices()).toHaveLength(12))
+    await waitFor(() => expect(choices()).toHaveLength(21))
     expect(main.api.lookUp).toHaveBeenCalledOnce()
   })
 
