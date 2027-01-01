@@ -13,9 +13,9 @@
   /* The light in the rim of a blue button. It is a thin line, because light behind the white text would take
      the contrast below 4.5:1. */
   --shadow-glass:
-    inset 0 0 0 0.5px rgb(150 228 255 / 0.35),
-    inset 0.75px 0.75px 0.5px 0 rgb(150 228 255 / 0.75),
-    inset -0.75px -0.75px 0.5px 0 rgb(150 228 255 / 0.6);
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.08),
+    inset 0 0.5px 0 0 rgb(255 255 255 / 0.2),
+    inset 0 -0.5px 0 0 rgb(255 255 255 / 0.2);
   --color-page-surface: var(--page-surface);
   --color-ring: var(--ring);
   --color-input: var(--input);
