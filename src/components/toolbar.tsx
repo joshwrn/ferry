@@ -1,28 +1,154 @@
-import type { ReactElement } from "react"
-import { SettingsIcon } from "lucide-react"
+import type { ReactElement, Ref } from "react"
+import {
+  ArrowUpDownIcon,
+  LayoutGridIcon,
+  ListIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  type LucideIcon,
+} from "lucide-react"
 
-import { SHORTCUTS } from "@/lib/shortcuts"
+import { SORTS, type Sort } from "@/lib/arrange"
+import { SHORTCUTS, type ShortcutId } from "@/lib/shortcuts"
+import type { View } from "@/components/book-list"
 import { ShortcutTooltip } from "@/components/shortcut-tooltip"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+
+const SORT_LABELS: Record<Sort, string> = {
+  author: "Author",
+  title: "Title",
+  added: "Recently added",
+}
+
+const ToolbarButton = ({
+  id,
+  icon: Icon,
+  isPressed,
+  onClick,
+}: {
+  id: ShortcutId
+  icon: LucideIcon
+  isPressed?: boolean
+  onClick: () => void
+}): ReactElement => (
+  <ShortcutTooltip id={id}>
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={SHORTCUTS[id].label}
+      aria-pressed={isPressed}
+      className="aria-pressed:bg-foreground/10"
+      onClick={onClick}
+    >
+      <Icon />
+    </Button>
+  </ShortcutTooltip>
+)
+
+export type ShelfTools = {
+  query: string
+  onSearch: (query: string) => void
+  searchRef: Ref<HTMLInputElement>
+  sort: Sort
+  onSort: (sort: Sort) => void
+  view: View
+  onView: (view: View) => void
+  onAdd: () => void
+}
+
+const ShelfToolbar = ({
+  query,
+  onSearch,
+  searchRef,
+  sort,
+  onSort,
+  view,
+  onView,
+  onAdd,
+}: ShelfTools): ReactElement => (
+  <>
+    <InputGroup className="no-drag w-56">
+      <InputGroupAddon>
+        <SearchIcon />
+      </InputGroupAddon>
+      <InputGroupInput
+        ref={searchRef}
+        type="search"
+        aria-label="Search"
+        placeholder="Search"
+        value={query}
+        onChange={(event) => onSearch(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || query === "") return
+          event.preventDefault()
+          onSearch("")
+        }}
+      />
+    </InputGroup>
+    <div className="no-drag ml-auto flex items-center gap-1">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button variant="ghost" />}>
+          <ArrowUpDownIcon />
+          {SORT_LABELS[sort]}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={sort} onValueChange={onSort}>
+            {SORTS.map((value) => (
+              <DropdownMenuRadioItem key={value} value={value}>
+                {SORT_LABELS[value]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ToolbarButton
+        id="showGrid"
+        icon={LayoutGridIcon}
+        isPressed={view === "grid"}
+        onClick={() => onView("grid")}
+      />
+      <ToolbarButton
+        id="showList"
+        icon={ListIcon}
+        isPressed={view === "list"}
+        onClick={() => onView("list")}
+      />
+      <ToolbarButton id="addBooks" icon={PlusIcon} onClick={onAdd} />
+    </div>
+  </>
+)
 
 /** The top of the window, which also drags it. The left padding clears the traffic lights
  * (`trafficLightPosition` in `electron/main.ts`). */
 export const Toolbar = ({
+  tools,
   onOpenSettings,
 }: {
+  /** Null while there are no books to work on. */
+  tools: ShelfTools | null
   onOpenSettings: () => void
 }): ReactElement => (
-  <header className="drag-region flex h-12 shrink-0 items-center justify-end gap-2 pr-3 pl-24">
-    <ShortcutTooltip id="openSettings">
-      <Button
-        variant="ghost"
-        size="icon"
-        className="no-drag"
-        aria-label={SHORTCUTS.openSettings.label}
+  <header className="drag-region flex h-12 shrink-0 items-center gap-1 pr-4 pl-24">
+    {tools ? <ShelfToolbar {...tools} /> : <span className="flex-1" />}
+    <div className="no-drag">
+      <ToolbarButton
+        id="openSettings"
+        icon={SettingsIcon}
         onClick={onOpenSettings}
-      >
-        <SettingsIcon />
-      </Button>
-    </ShortcutTooltip>
+      />
+    </div>
   </header>
 )

@@ -3,7 +3,10 @@ import { pathToFileURL } from "node:url"
 
 import { app, BrowserWindow, Menu, nativeTheme, screen } from "electron"
 
-import { registerIpc } from "./ipc.ts"
+import { Bookshelf } from "./bookshelf.ts"
+import { declareCoverScheme, serveCovers } from "./cover-protocol.ts"
+import { Covers } from "./covers.ts"
+import { registerIpc, tellPage } from "./ipc.ts"
 import { restorableWindowState, SettingsStore } from "./settings.ts"
 
 const PAGE = path.join(__dirname, "../dist/index.html")
@@ -110,8 +113,20 @@ const start = async (): Promise<void> => {
   const settings = new SettingsStore(app.getPath("userData"))
   nativeTheme.themeSource = settings.get("theme")
   Menu.setApplicationMenu(buildMenu())
-  registerIpc(settings)
+  const bookshelf = new Bookshelf(settings, {
+    onShelfChanged: () => tellPage("onShelfChanged"),
+    onActivity: (activity) => tellPage("onActivity", activity),
+  })
+  serveCovers(
+    new Covers(path.join(app.getPath("userData"), "covers"), (key) =>
+      bookshelf.findCoverFile(key),
+    ),
+  )
+  registerIpc(settings, bookshelf)
   createWindow(settings)
+
+  // The watcher does not see a disk that comes back while the app is behind another one.
+  app.on("browser-window-focus", () => void bookshelf.scan())
 
   app.on("second-instance", () => showWindow(settings))
   // On macOS a click on the Dock icon reopens the window.
@@ -120,6 +135,8 @@ const start = async (): Promise<void> => {
 
 // Without a listener, Electron quits. A Mac app stays open without its window.
 app.on("window-all-closed", () => {})
+
+declareCoverScheme()
 
 // Two instances would write the same settings and the same books.
 if (app.requestSingleInstanceLock()) void start()
