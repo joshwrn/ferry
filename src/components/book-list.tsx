@@ -65,7 +65,7 @@ const arrivalStyle = (arrival: number): CSSProperties => ({
 
 /** A screen reader does not go inside an option, and reads a row by its name. So the marks and the reading
  * are said here. */
-const labelOf = (book: Book): string =>
+const spokenNameOf = (book: Book): string =>
   [
     book.name,
     ...book.details.authors,
@@ -170,7 +170,7 @@ export const BookList = ({
     const isNew = arrival !== undefined
     return {
       "aria-selected": selection.has(book.id),
-      "aria-label": labelOf(book),
+      "aria-label": spokenNameOf(book),
       tabIndex: book.id === tabStop ? 0 : -1,
       onClick: (event) => selection.press(book.id, event),
       onDoubleClick: onOpen,

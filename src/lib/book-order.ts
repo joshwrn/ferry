@@ -45,8 +45,8 @@ const readStored = (): SortingState => {
   })
 }
 
-/** The order of the books, which this window remembers the next time. The toolbar and the titles of the
- * table both change it, so the table does not keep it to itself. */
+/** The order of the books. The app owns it, and not the table, because this window remembers it the next
+ * time. */
 export const useSortingAtom = (): Atom<SortingState> => {
   const [atom] = useState(() => createAtom(readStored()))
   useEffect(() => {

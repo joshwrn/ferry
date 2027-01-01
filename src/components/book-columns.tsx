@@ -7,7 +7,6 @@ import {
   useTable,
   type ReactTable,
   type Row,
-  type SortingState,
 } from "@tanstack/react-table"
 import type { Book } from "@shared/domain"
 
@@ -30,24 +29,20 @@ const features = tableFeatures({
     moment: sortFn_basic,
   },
   columnMeta: {} as {
-    /** For the title of the column and its cells. */
     className?: string
     isAtEnd?: boolean
   },
 })
 
-export type BookTableModel = ReactTable<
-  typeof features,
-  Book,
-  { sorting: SortingState }
->
+export type BookTableModel = ReactTable<typeof features, Book>
 
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
 
 const column = createColumnHelper<typeof features, Book>()
 
-/** When the table is narrow the series and the date give way, and then the author. The title gets three
- * parts of the free width, and the author and the series two each. */
+/** A column of a table cannot take an `fr`, so the widths that give way are calculated. 15.5rem and 24rem
+ * are the fixed columns that show at that width, and 1rem of padding for each other one. Change a fixed
+ * width, and change these too. */
 const columns = column.columns([
   column.display({
     id: "cover",
@@ -123,16 +118,13 @@ const columns = column.columns([
 /** Puts the books in order, for the covers too. `books` must be the same array until they change. */
 export const useBookTable = (books: Book[]): BookTableModel => {
   const sorting = useSortingAtom()
-  return useTable(
-    {
-      features,
-      columns,
-      data: books,
-      atoms: { sorting },
-      getRowId: ({ id }) => String(id),
-      enableMultiSort: false,
-      enableSortingRemoval: false,
-    },
-    (state) => ({ sorting: state.sorting }),
-  )
+  return useTable({
+    features,
+    columns,
+    data: books,
+    atoms: { sorting },
+    getRowId: ({ id }) => String(id),
+    enableMultiSort: false,
+    enableSortingRemoval: false,
+  })
 }

@@ -18,7 +18,7 @@ import { useShortcut } from "@/lib/shortcuts"
 import { useStoredChoice } from "@/lib/stored-choice"
 import { BlankPage } from "@/components/blank-page"
 import { useBookTable } from "@/components/book-columns"
-import { BookList, VIEWS } from "@/components/book-list"
+import { BookList, VIEWS, type View } from "@/components/book-list"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { DetailsPanel } from "@/components/details/details-panel"
 import { LookUpDialog } from "@/components/details/look-up-dialog"
@@ -75,6 +75,15 @@ export const LibraryPage = ({
 }): ReactElement => {
   const { books, kindle } = shelf
   const [view, setView] = useStoredChoice("view", VIEWS, "grid")
+  const showAs = (next: View): void => {
+    const hadFocus = document.activeElement?.closest("[data-book]")
+    flushSync(() => setView(next))
+    // The focused book went with the other view, and the keys need it.
+    if (hadFocus)
+      document
+        .querySelector<HTMLElement>('[data-book][tabindex="0"]')
+        ?.focus({ preventScroll: true })
+  }
   const searchField = useRef<HTMLInputElement>(null)
   const activity = useActivity()
 
@@ -113,8 +122,8 @@ export const LibraryPage = ({
     searchField.current?.focus()
     searchField.current?.select()
   })
-  useShortcut("showGrid", () => setView("grid"))
-  useShortcut("showList", () => setView("list"))
+  useShortcut("showGrid", () => showAs("grid"))
+  useShortcut("showList", () => showAs("list"))
   useShortcut("editDetails", togglePanel)
 
   const renderBooks = (): ReactElement => {
@@ -166,7 +175,7 @@ export const LibraryPage = ({
           onSort: (sort) =>
             table.setSorting(sortingOf({ sort, isReversed: false })),
           view,
-          onView: setView,
+          onView: showAs,
           onAdd,
           isPanelOpen: editor.isOpen,
           onTogglePanel: togglePanel,

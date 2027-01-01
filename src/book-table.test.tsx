@@ -106,6 +106,16 @@ describe("The table of books", () => {
     expect(row("Dune")).toHaveFocus()
   })
 
+  it("keeps the keys on the same book when the view changes", async () => {
+    const { user } = await openTable()
+    await user.click(row("The Dispossessed"))
+    await user.keyboard("{Meta>}1{/Meta}{ArrowRight}")
+    expect(screen.getByRole("option", { name: /^Dune/ })).toHaveFocus()
+
+    await user.keyboard("{Meta>}2{/Meta}{ArrowDown}")
+    expect(row("Les Misérables")).toHaveFocus()
+  })
+
   it("opens the details with Enter on a row, and not on the title of a column", async () => {
     const { user } = await openTable()
     sortBy("Title").focus()

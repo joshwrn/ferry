@@ -14,7 +14,7 @@ const CELL = "pl-4 first:pl-3 last:pr-3"
 
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const
 
-/** The title of a column, which sorts by it. A second click turns the order around. */
+/** The title of a column, which sorts by it. */
 const SortButton = ({
   direction,
   isAtEnd,
@@ -107,7 +107,7 @@ export const BookTable = ({
             data-book={row.id}
             {...props}
             className={cn(
-              // The first one brings the titles over it along.
+              // With less room, going back to the first row would leave the titles over it out of sight.
               "group/row rounded-lg first:scroll-mt-12",
               rowClassName,
             )}

@@ -55,6 +55,13 @@ radius.
 - **Nothing that scrolls is inside something else that scrolls the same way.** The inner one would take the
   wheel. So the description grows with its text, and only the panel scrolls.
 
+## The table of books
+
+- **The title of a column sorts by it**, and a second click turns the order around. Only the column that the books
+  are sorted by has an arrow. Series has no order of its own: Author keeps each series together.
+- **The covers and the table have one order**, which the toolbar names.
+- **When it is narrow, the series and the date give way, and then the author.**
+
 ## Edges
 
 A surface is closed by **light, not a drawn line**. `shadow-edge` (defined as `--shadow-edge`
