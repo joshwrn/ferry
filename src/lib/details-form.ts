@@ -13,6 +13,7 @@ import {
   type DetailsValues,
 } from "@/lib/details-values"
 import { SAVE_KEY, type DetailsHandle, type Editor } from "@/lib/editor"
+import { useNewCover, type NewCover } from "@/lib/new-cover"
 import { reasonOf } from "@/lib/reason"
 import { useLiveRef } from "@/lib/use-live-ref"
 
@@ -24,7 +25,7 @@ export const useDetailsForm = (
   form: UseFormReturn<DetailsValues>
   handle: Omit<DetailsHandle, "focus">
   isSaving: boolean
-  setCover: (cover: string) => void
+  newCover: NewCover
 } => {
   const saved = valuesOf(book)
   const form = useForm<DetailsValues>({
@@ -42,6 +43,11 @@ export const useDetailsForm = (
     for (const [name, value] of Object.entries(changes))
       form.setValue(name as keyof Changes, value, { shouldDirty: true })
   }
+
+  const newCover = useNewCover(book, hasLeft, (cover) => {
+    if (hasLeft.current) editor.saveAfterLeaving(book, { cover })
+    else type({ cover })
+  })
 
   const update = useMutation({
     mutationKey: SAVE_KEY,
@@ -90,15 +96,14 @@ export const useDetailsForm = (
     handle: {
       hasChanges: () => !isEmpty(findChanges()),
       save: async () => isEmpty(findChanges()) || update.mutateAsync(),
-      discard: () => startFrom(saved),
+      discard: () => {
+        newCover.cancel()
+        startFrom(saved)
+      },
       takeBack,
       fill: type,
     },
     isSaving: update.isPending,
-    setCover: (cover) => {
-      // A large picture takes a moment, and the user can be at another book by then.
-      if (hasLeft.current) editor.saveAfterLeaving(book, { cover })
-      else type({ cover })
-    },
+    newCover,
   }
 }

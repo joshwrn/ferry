@@ -505,6 +505,23 @@ describe("Opening a book in another app", () => {
     await waitFor(() => expect(api.openBook).toHaveBeenCalledWith(1))
   })
 
+  it("waits for the save of a panel that was just closed", async () => {
+    const { api, user } = await openDetails()
+    const disk = Promise.withResolvers<void>()
+    api.updateBook.mockReturnValueOnce(disk.promise)
+    await user.type(field("Title"), " II")
+    await user.keyboard("{Meta>}i{/Meta}")
+    fireEvent.contextMenu(book("Dune"))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Open in default app" }),
+    )
+    expect(api.updateBook).toHaveBeenCalledOnce()
+    expect(api.openBook).not.toHaveBeenCalled()
+
+    await act(async () => disk.resolve())
+    await waitFor(() => expect(api.openBook).toHaveBeenCalledWith(1))
+  })
+
   it("does not open it when that fails", async () => {
     const { api, user } = await openDetails()
     api.updateBook.mockRejectedValueOnce(new Error("The disk is full."))
@@ -555,12 +572,16 @@ describe("A new cover", () => {
     expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
   })
 
-  const dropFromWebsite = (data: Record<string, string>): void => {
+  const PAGE = "https://example.com/book"
+  const SMALL = "https://example.com/small.png"
+  const LARGE = "https://example.com/large.png"
+
+  const dropFromWebsite = (address: string, html = ""): void => {
+    const data: Record<string, string> = { URL: address, "text/html": html }
     const dataTransfer = {
-      types: Object.keys(data),
+      types: ["text/uri-list", "text/html"],
       files: [],
-      getData: (type: string) =>
-        data[type === "URL" ? "text/uri-list" : type] ?? "",
+      getData: (type: string) => data[type] ?? "",
     }
     const cover = button("Change the cover") as HTMLElement
     // Chromium drops only on what has taken the drag.
@@ -568,47 +589,97 @@ describe("A new cover", () => {
     fireEvent.drop(cover, { dataTransfer })
   }
 
-  it.each([
-    [
-      "of the picture, and not of the link around it",
-      {
-        "text/uri-list": "https://example.com/book",
-        "text/html":
-          '<a href="/book"><img src="https://example.com/a.png"></a>',
-      },
-    ],
-    [
-      "of the drag, when the page has only half of one",
-      {
-        "text/uri-list": "https://example.com/a.png",
-        "text/html": '<img src="/a.png">',
-      },
-    ],
-    ["of the drag alone", { "text/uri-list": "https://example.com/a.png" }],
-  ])("is downloaded from the address %s", async (_which, data) => {
-    const { api } = await openDetails()
+  /** Makes the next download wait, and gives what ends it. */
+  const holdDownload = (api: Awaited<ReturnType<typeof open>>["api"]) => {
     const website = Promise.withResolvers<Uint8Array>()
     api.downloadPicture.mockReturnValueOnce(website.promise)
-    dropFromWebsite(data)
+    return {
+      arrive: () => act(async () => website.resolve(new Uint8Array([7]))),
+      fail: () => act(async () => website.reject(new Error("No."))),
+    }
+  }
 
+  it("is downloaded when it comes from a website", async () => {
+    const { api } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE, `<img src="${SMALL}" srcset="${LARGE} 600w">`)
     expect(await screen.findByText("Downloading…")).toBeVisible()
-    await act(async () => website.resolve(new Uint8Array([7])))
+
+    await website.arrive()
     expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
     expect(screen.queryByText("Downloading…")).toBeNull()
     expect(vi.mocked(fitCover).mock.lastCall?.[0].size).toBe(1)
-    expect(api.downloadPicture).toHaveBeenCalledExactlyOnceWith(
-      "https://example.com/a.png",
-    )
+    expect(api.downloadPicture).toHaveBeenCalledExactlyOnceWith(LARGE)
   })
 
-  it("says so when the website does not give it", async () => {
+  it("is the picture in a link, and not where the link goes", async () => {
     const { api } = await openDetails()
-    api.downloadPicture.mockRejectedValueOnce(new Error("Not downloaded."))
-    dropFromWebsite({ "text/uri-list": "https://example.com/a.png" })
+    api.downloadPicture.mockRejectedValueOnce(new Error("A page."))
+    dropFromWebsite(PAGE, `<img src="${SMALL}">`)
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Not downloaded.",
-    )
+    expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
+    expect(api.downloadPicture.mock.calls).toEqual([[PAGE], [SMALL]])
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("says what to do when the website does not give it", async () => {
+    const { api } = await openDetails()
+    api.downloadPicture.mockRejectedValue(new Error("No."))
+    dropFromWebsite(LARGE, '<img src="/half-an-address.png">')
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Save it first/)
+    expect(api.downloadPicture).toHaveBeenCalledOnce()
+  })
+
+  it("holds the window open while it is downloaded", async () => {
+    const { api } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE)
+    await waitFor(() => expect(isHeld()).toBe(true))
+    await website.fail()
+    await waitFor(() => expect(isHeld()).toBe(false))
+  })
+
+  it("is forgotten by Escape while it is downloaded", async () => {
+    const { api, user } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE)
+    await screen.findByText("Downloading…")
+    await user.keyboard("{Escape}")
+    expect(screen.queryByText("Downloading…")).toBeNull()
+    expect(panel()).toBeVisible()
+
+    await website.arrive()
+    expect(button(/^Save/)).toBeNull()
+  })
+
+  it("does not take the place of a later one, also after leaving", async () => {
+    const { api, user } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE)
+    await user.click(book("Emma"))
+    await user.click(book("Dune"))
+    paste([PICTURE])
+    await user.click(await screen.findByRole("button", { name: /^Save/ }))
+    await website.arrive()
+
+    expect(api.updateBook).toHaveBeenCalledExactlyOnceWith(1, {
+      details: {},
+      cover: new Uint8Array([0, 1, 2]),
+    })
+  })
+
+  it("says so when it does not come after the user has left", async () => {
+    const { api, user } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE)
+    await user.click(book("Emma"))
+    await website.fail()
+
+    expect(
+      await screen.findByText("“Dune” did not get its new cover"),
+    ).toBeVisible()
+    expect(api.updateBook).not.toHaveBeenCalled()
   })
 
   it("is dropped on the old one, and is no new book", async () => {

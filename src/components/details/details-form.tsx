@@ -38,7 +38,7 @@ export const DetailsForm = ({
   /** What goes between the cover and the fields. */
   children: ReactNode
 }): ReactElement => {
-  const { form, handle, isSaving, setCover } = useDetailsForm(book, editor)
+  const { form, handle, isSaving, newCover } = useDetailsForm(book, editor)
   useImperativeHandle(editor.form, () => ({
     ...handle,
     // At once, and not later as `setFocus` does, which would take the keyboard from a dialog that opens
@@ -49,12 +49,13 @@ export const DetailsForm = ({
   const element = useRef<HTMLFormElement>(null)
   const { control } = form
   const { errors, isDirty, dirtyFields } = form.formState
-  const newCover = useWatch({ control, name: "cover" })
+  const cover = useWatch({ control, name: "cover" })
 
+  const { coverType } = book
   const lock = whyReadOnly(book)
   const isReadOnly = lock !== null
   const note =
-    book.coverType || lock
+    coverType || lock
       ? lock
       : "The app can only change a cover that is a JPEG, a PNG or a WebP."
 
@@ -77,7 +78,7 @@ export const DetailsForm = ({
   }
   const pressKey = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return
-    if (event.key === "Escape" && isDirty) {
+    if (event.key === "Escape" && (isDirty || newCover.isDownloading)) {
       event.preventDefault()
       // What is on its way into the book can no longer be dropped.
       if (!isSaving) handle.discard()
@@ -103,12 +104,13 @@ export const DetailsForm = ({
         }}
       >
         <div className="flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-5 pt-3 pb-6">
-          {book.coverType && !isReadOnly ? (
+          {coverType && !isReadOnly ? (
             <CoverField
               book={book}
-              type={book.coverType}
-              value={newCover}
-              onChange={setCover}
+              value={cover}
+              isDownloading={newCover.isDownloading}
+              problem={newCover.problem}
+              onPicture={(picture) => newCover.make(picture, coverType)}
             />
           ) : (
             <BookCover book={book} className="w-36 self-center shadow-md" />
