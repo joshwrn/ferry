@@ -32,7 +32,11 @@ export default defineConfig({
         test: {
           name: "main",
           environment: "node",
-          include: ["electron/**/*.test.ts", "shared/**/*.test.ts"],
+          include: [
+            "electron/**/*.test.ts",
+            "shared/**/*.test.ts",
+            "scripts/**/*.test.mjs",
+          ],
         },
       },
       {

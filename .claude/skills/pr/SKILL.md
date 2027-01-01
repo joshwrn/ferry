@@ -6,6 +6,12 @@ description: Review the branch for bugs, check the UI, and open a PR. Use when t
 `BASE` below is the repo's default branch: `gh repo view --json defaultBranchRef --jq
 .defaultBranchRef.name`. If there is no git repo or no GitHub remote, stop and tell the user.
 
+Mark each step, so that step 7 can tell what it cost. The first command of a step starts with its marker,
+such as `echo "pr-stage: 2 review"; git diff --stat origin/BASE...HEAD`: the number of the step, a space and
+a short name. That command is the first tool call of its response. A response counts for the step whose
+marker it writes, and a step without a marker counts for the one before it. Write the marker of step 1
+once, because it starts a new count.
+
 1. **Commit and sync.** If you are on `BASE`, make a branch first. Commit the current changes, then
    `git fetch origin BASE` and `git rebase origin/BASE`. Resolve conflicts, keeping what both sides
    meant to do. If you cannot tell which side is right, run `git rebase --abort` and ask the user.
@@ -38,7 +44,7 @@ description: Review the branch for bugs, check the UI, and open a PR. Use when t
 
 6. **Open the PR.** Push with `git push --force-with-lease --force-if-includes -u origin HEAD`. If
    it is rejected, the remote has commits this branch does not: stop and tell the user. Write the
-   body to a file in the scratchpad, then:
+   body to a file in the scratchpad, without the token cost, which step 7 adds. Then:
 
    ```bash
    gh pr create --base BASE --title "TITLE" --body-file BODY.md
@@ -49,7 +55,13 @@ description: Review the branch for bugs, check the UI, and open a PR. Use when t
    `./after.png` in the body with the uploaded URL. This needs gh 2.99 or newer: if the flag is
    missing, give the user the file paths to add by hand.
 
-7. **Report.** Give the PR link, what the review found and fixed, and anything left open. If the
+7. **Add the token cost.** Run `node scripts/pr-tokens.mjs`, and put its table in the PR body as it is
+   printed. First read its names of subagents, and change one that says anything private: others can read
+   the PR. The script reads the newest session of the current folder that has a marker, and names it. If
+   that is not this session, pass the transcript: `~/.claude/projects/FOLDER/SESSION.jsonl`. Keep the addresses of the uploaded captures: get the body with
+   `gh pr view NUMBER --json body --jq .body`, and edit that.
+
+8. **Report.** Give the PR link, what the review found and fixed, the cost up to step 7, and anything left open. If the
    repo has CI, run `gh pr checks NUMBER --watch` in the background and fix what this branch broke.
    Never merge.
 
@@ -81,4 +93,7 @@ Captures, with a line under each. Leave this section out if nothing visible chan
 
 ## Testing
 What was actually run or looked at, and what was not.
+
+## Token cost
+The table of step 7. The cost is what the work would be at API prices.
 ```
