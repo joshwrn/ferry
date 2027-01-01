@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Book, Details, Shelf } from "@shared/domain"
 
 import { fitCover } from "@/lib/fit-cover"
@@ -130,6 +130,68 @@ describe("The panel", () => {
     expect(panel()).toHaveTextContent("9780441172719")
   })
 
+  describe("with a long description", () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+    // jsdom lays nothing out.
+    const layOut = (height: number): void => {
+      vi.spyOn(
+        HTMLTextAreaElement.prototype,
+        "scrollHeight",
+        "get",
+      ).mockReturnValue(height)
+    }
+    const isCut = (): boolean => field("Description").style.maxHeight !== ""
+
+    it("shows the start of it, and the rest when asked", async () => {
+      layOut(600)
+      const { user } = await openDetails()
+      expect(isCut()).toBe(true)
+
+      await press(user, /^Read more$/)
+      expect(isCut()).toBe(false)
+      expect(field("Description")).not.toHaveFocus()
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView")
+      await press(user, /^Show less$/)
+      expect(isCut()).toBe(true)
+      expect(scroll.mock.contexts).toEqual([screen.getByText("Description")])
+    })
+
+    it("leaves the keyboard in the panel when it gets short again", async () => {
+      layOut(20)
+      const { user } = await openDetails()
+      layOut(600)
+      await user.type(field("Description"), "!")
+      await press(user, /^Show less$/)
+      layOut(20)
+      await user.keyboard("{Escape}")
+      expect(button("Read more")).toBeNull()
+
+      await user.keyboard("{Escape}")
+      expect(screen.queryByRole("complementary")).toBeNull()
+    })
+
+    it("shows all of it to who edits it, and does not take it back under the next click", async () => {
+      layOut(600)
+      const { user } = await openDetails()
+      await user.click(field("Description"))
+      expect(isCut()).toBe(false)
+      await user.click(field("Publisher"))
+      expect(isCut()).toBe(false)
+
+      await user.click(book("Emma"))
+      expect(isCut()).toBe(true)
+    })
+
+    it("is not cut for two more lines", async () => {
+      layOut(170)
+      await openDetails()
+      expect(isCut()).toBe(false)
+      expect(button("Read more")).toBeNull()
+    })
+  })
+
   it("follows the selection, and counts several books", async () => {
     const { user } = await openDetails()
     await user.click(book("Emma"))
@@ -149,6 +211,7 @@ describe("The panel", () => {
 
     expect(panel()).toHaveTextContent(text)
     expect(field("Title")).toHaveAttribute("readonly")
+    expect(field("Description")).toHaveAttribute("readonly")
     expect(button("Change the cover")).toBeNull()
     expect(field("Language")).toHaveValue("English")
     expect(within(panel()).queryByRole("combobox")).toBeNull()

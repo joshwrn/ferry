@@ -25,7 +25,6 @@ export const makeBook = (
   coverKey: null,
   coverType: "image/jpeg",
   reading: null,
-  hasKoreaderDetails: false,
   addedAt: id,
   problem: null,
   lock: null,
@@ -115,6 +114,7 @@ export const installFakeApi = (
     sendToKindle: vi.fn(async () => NOTHING_SENT),
     replaceOnKindle: vi.fn(async () => NOTHING_SENT),
     addFromKindle: vi.fn(async () => NOTHING_ADDED),
+    openKindle: vi.fn(async () => {}),
     ejectKindle: vi.fn(async () => {}),
     stop: vi.fn(async () => {}),
     onShelfChanged: vi.fn((listener) => {

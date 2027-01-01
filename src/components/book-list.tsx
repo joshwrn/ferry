@@ -9,7 +9,11 @@ import {
 import type { Book } from "@shared/domain"
 
 import type { BookCommand } from "@/lib/book-commands"
-import { describeReading, progressText } from "@/lib/describe-reading"
+import {
+  describeStatus,
+  describeTimes,
+  progressText,
+} from "@/lib/describe-reading"
 import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
 import { cn } from "@/lib/utils"
@@ -146,8 +150,11 @@ const BookOption = ({
         book.name,
         ...book.details.authors,
         ...marksOf(book).map(({ label }) => label),
-        ...(book.reading ? describeReading(book.reading) : []),
-      ].join(", ")}
+        book.reading && describeStatus(book.reading),
+        book.reading && describeTimes(book.reading),
+      ]
+        .filter(Boolean)
+        .join(", ")}
       tabIndex={isTabStop ? 0 : -1}
       data-book={book.id}
       onClick={onPress}
