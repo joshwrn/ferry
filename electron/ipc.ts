@@ -10,11 +10,13 @@ import { z } from "zod"
 
 import {
   SIDES,
+  TASKS,
   THEMES,
   type EditableDetails,
   type Side,
 } from "../shared/domain.ts"
 import { CHANNELS, type Events, type Requests } from "../shared/ipc.ts"
+import { BOOK_FORMATS } from "./book-files.ts"
 import type { Bookshelf } from "./bookshelf.ts"
 import { ejectVolume } from "./eject.ts"
 import { VOLUMES } from "./kindle.ts"
@@ -115,7 +117,7 @@ export const registerIpc = (
       message: "Choose books, or a folder of them.",
       buttonLabel: "Add",
       properties: ["openFile", "openDirectory", "multiSelections"],
-      filters: [{ name: "EPUB", extensions: ["epub"] }],
+      filters: [{ name: "Books", extensions: BOOK_FORMATS }],
     })
     return sources.length > 0 ? bookshelf.add(sources) : null
   })
@@ -126,6 +128,8 @@ export const registerIpc = (
     const { id, edit } = UpdateBook.parse(value)
     return bookshelf.update(id, edit)
   })
+  handle("lookUp", (value) => bookshelf.lookUp(Id.parse(value)))
+  handle("fillIn", (value) => bookshelf.fillIn(Ids.parse(value)))
   handle("trashBooks", (value) =>
     bookshelf.trash(Ids.parse(value), (file) => shell.trashItem(file)),
   )
@@ -139,7 +143,7 @@ export const registerIpc = (
   handle("replaceOnKindle", (value) =>
     bookshelf.replaceOnKindle(Id.parse(value)),
   )
-  handle("stopSending", () => bookshelf.stopSending())
   handle("addFromKindle", (value) => bookshelf.addFromKindle(Ids.parse(value)))
   handle("ejectKindle", () => bookshelf.ejectKindle(ejectVolume))
+  handle("stop", (value) => bookshelf.stop(z.enum(TASKS).parse(value)))
 }

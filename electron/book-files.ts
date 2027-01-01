@@ -18,14 +18,35 @@ export type BookFile = {
   problem: string | null
 }
 
+/** What the app calls a book: its title, or the file name of a book without one. */
+export const nameOf = ({ epub, path: file }: BookFile): string =>
+  epub?.details.title ?? path.parse(file).name
+
 let lastId = 0
 
 /** A number that no file had before, on the Mac or on the Kindle. */
 export const nextId = (): number => ++lastId
 
-const EPUB = /\.epub$/i
+/** The formats that the app takes, the best first. It reads only EPUB, and calibre converts the others
+ * to it. */
+export const BOOK_FORMATS = [
+  "epub",
+  "azw3",
+  "mobi",
+  "azw",
+  "prc",
+  "docx",
+  "odt",
+  "fb2",
+  "rtf",
+  "lit",
+]
 
-export const isEpubName = (name: string): boolean => EPUB.test(name)
+/** The place of a file in `BOOK_FORMATS`, or -1 when it is no book. */
+export const rankOf = (name: string): number =>
+  BOOK_FORMATS.indexOf(path.extname(name).slice(1).toLowerCase())
+
+export const isEpubName = (name: string): boolean => rankOf(name) === 0
 
 /** How many books are open at once. */
 const READERS = 8

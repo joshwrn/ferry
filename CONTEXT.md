@@ -15,4 +15,6 @@ The words this app uses, in the code and on the screen.
 | Locked book | One that can be read and sent but not edited, because an edit could damage it. |
 | Sidecar | KOReader's `<name>.sdr` folder beside a book, which holds the reading position. |
 | Details | What the EPUB says about the book: title, authors, series and so on. Not "metadata" on the screen. |
+| Look up | Searches the internet for the details of one book. The user ticks what to take, and saves it. |
+| Fill in | The same for several books, without asking. It takes only a missing description and missing tags, and only from a sure match. |
 | Sync | Sends every missing or changed book to the Kindle. It never deletes one. |

@@ -36,6 +36,12 @@ export type Edit = {
   cover: Uint8Array | null
 }
 
+/** What a search on the internet found for a book. */
+export type FoundDetails = {
+  details: EditableDetails
+  cover: Uint8Array | null
+}
+
 /** How a book on the Mac and its copy on the Kindle compare.
  * - `unknown`: no Kindle was seen yet.
  * - `changed`: the Kindle has the same text under older details or another cover.
@@ -71,12 +77,18 @@ export type Book = {
   lock: string | null
 }
 
+/** Whether Fill in can add something to a book. `missingDetails` has the same rule. */
+export const isIncomplete = ({ details }: { details: Details }): boolean =>
+  details.description === null || details.tags.length === 0
+
 export type Shelf = {
   /** Null until the user chooses a Library. */
   libraryFolder: string | null
   /** Why the Library cannot be shown, such as a folder that is gone. */
   libraryProblem: string | null
   kindle: KindleStatus
+  /** Whether calibre is on this Mac, for other formats and for a search. */
+  hasCalibre: boolean
   /** Every book in the Library, and every one that is only on the Kindle. */
   books: Book[]
 }
@@ -112,6 +124,18 @@ export type AddResult = {
   /** File names. */
   unreadable: string[]
   unsupported: string[]
+  /** Books in a format that only calibre can read, while it is not on this Mac. */
+  needCalibre: string[]
+}
+
+export type FillInResult = {
+  filledIn: number
+  /** The names of the books for which the search found nothing to add. */
+  notFound: string[]
+  /** The names of the books for which the search or the save failed. */
+  failed: string[]
+  /** The internet, or the sites, stopped answering before the end. */
+  isCutOff: boolean
 }
 
 export type SendResult = {
@@ -122,10 +146,14 @@ export type SendResult = {
   isCutOff: boolean
 }
 
-/** What main is busy with. */
+/** What takes main long enough for the user to want to stop it. */
+export const TASKS = ["add", "send", "fillIn", "lookUp"] as const
+
+export type Task = (typeof TASKS)[number]
+
+/** What main is busy with. A look-up shows in its own dialog. */
 export type Activity = {
-  label: string
+  task: Exclude<Task, "lookUp">
   done: number
   total: number
-  canStop: boolean
 }

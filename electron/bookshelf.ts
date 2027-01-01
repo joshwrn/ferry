@@ -3,18 +3,25 @@ import { homedir } from "node:os"
 import path from "node:path"
 
 import {
+  isIncomplete,
   needsSending,
+  TASKS,
   type Activity,
   type AddResult,
   type Edit,
+  type FillInResult,
   type FolderOffer,
+  type FoundDetails,
   type KindleStatus,
   type SendResult,
   type Setup,
   type Shelf,
   type Side,
+  type Task,
 } from "../shared/domain.ts"
-import type { BookFile } from "./book-files.ts"
+import { nameOf, type BookFile } from "./book-files.ts"
+import { Calibre, NoAnswerError, type LookUpQuery } from "./calibre.ts"
+import { missingDetails } from "./fill-in.ts"
 import { checkFolder, displayPath, findCalibreLibrary } from "./folders.ts"
 import { runJob } from "./jobs.ts"
 import { findKindleFolder, Kindle, VOLUMES, type Delivery } from "./kindle.ts"
@@ -43,6 +50,7 @@ export class Bookshelf {
   private readonly keepCover: (key: string) => Promise<unknown>
   private readonly home: string
   private readonly volumes: string
+  private readonly calibre: Calibre
 
   private library: Library | null = null
   private kindle: Kindle | null = null
@@ -58,8 +66,15 @@ export class Bookshelf {
   private firstScan: Promise<void>
   private waitingScan: Promise<void> | null = null
   private lastShelf = ""
-  /** Stops every send that was asked for since the last Stop. */
-  private sending = new AbortController()
+  /** Each stops what was asked for since its last Stop. */
+  private readonly stopping: Record<Task, AbortController> = {
+    add: new AbortController(),
+    send: new AbortController(),
+    fillIn: new AbortController(),
+    lookUp: new AbortController(),
+  }
+  /** What main is busy with, the newest last. A search goes on while books are added. */
+  private readonly activities = new Map<symbol, Activity>()
 
   public constructor({
     settings,
@@ -69,6 +84,7 @@ export class Bookshelf {
     keepCover,
     home = homedir(),
     volumes = VOLUMES,
+    applications = ["/Applications", path.join(home, "Applications")],
   }: {
     settings: SettingsStore
     /** Where the app keeps what it can make again. */
@@ -79,6 +95,7 @@ export class Bookshelf {
     keepCover: (key: string) => Promise<unknown>
     home?: string
     volumes?: string
+    applications?: string[]
   }) {
     this.settings = settings
     this.dataFolder = dataFolder
@@ -87,6 +104,10 @@ export class Bookshelf {
     this.keepCover = keepCover
     this.home = home
     this.volumes = volumes
+    this.calibre = new Calibre({
+      configFolder: path.join(dataFolder, "calibre"),
+      applications,
+    })
     this.openLibrary()
     this.openKindle()
     this.firstScan = this.scan()
@@ -143,7 +164,7 @@ export class Bookshelf {
     // The folder of the other side can be another one by now.
     const { problem } = this.offerFolder(side, folder)
     if (problem) throw new Error(problem)
-    this.stopSending()
+    for (const task of TASKS) this.stop(task)
     if (side === "library") {
       await mkdir(folder, { recursive: true })
       this.settings.set({ libraryFolder: folder })
@@ -171,15 +192,17 @@ export class Bookshelf {
   }
 
   public add(sources: string[]): Promise<AddResult> {
-    return this.runVisibly("Adding books", async (onProgress) => {
+    const { signal } = this.stopping.add
+    return this.runVisibly("add", async (onProgress) => {
       if (!this.library) throw new Error("Choose a Library folder first.")
-      return this.library.add(sources, onProgress)
+      return this.library.add(sources, { onProgress, signal })
     })
   }
 
   /** Copies books that are only on the Kindle into the Library. */
   public addFromKindle(ids: number[]): Promise<AddResult> {
-    return this.runVisibly("Adding books", async (onProgress) => {
+    const { signal } = this.stopping.add
+    return this.runVisibly("add", async (onProgress) => {
       const { library, kindle } = this.bothSides()
       await kindle.scanOrFail()
       const sources = pairUp(library, kindle).flatMap((pair) =>
@@ -188,7 +211,7 @@ export class Bookshelf {
           : [],
       )
       try {
-        return await library.add(sources, onProgress)
+        return await library.add(sources, { onProgress, signal })
       } finally {
         // A Kindle that went away is the reason, whatever else went wrong.
         await kindle.scanOrFail()
@@ -203,6 +226,48 @@ export class Bookshelf {
       await this.library.update(id, edit)
     })
     this.announceShelf()
+  }
+
+  /** Searches for a book on the internet, and changes nothing. */
+  public lookUp(id: number): Promise<FoundDetails | null> {
+    return this.calibre.lookUp(this.queryFor(id), this.stopping.lookUp.signal)
+  }
+
+  /** Searches for books, and adds the descriptions and the tags that they do not have. Nobody looks at
+   * what it finds, so it passes over a book with another title or author. */
+  public fillIn(ids: number[]): Promise<FillInResult> {
+    const { signal } = this.stopping.fillIn
+    const { library } = this
+    // Not one job: a search waits for the internet, and a save must not wait for that.
+    return this.show("fillIn", async (onProgress) => {
+      const result: FillInResult = {
+        filledIn: 0,
+        notFound: [],
+        failed: [],
+        isCutOff: false,
+      }
+      const books = (library?.files ?? []).filter(
+        ({ id, epub }) =>
+          ids.includes(id) && epub && !epub.lock && isIncomplete(epub),
+      )
+      for (const [index, book] of books.entries()) {
+        if (signal.aborted) break
+        onProgress(index, books.length)
+        try {
+          if (await this.fillInOne(book.id, signal)) result.filledIn += 1
+          else result.notFound.push(nameOf(book))
+        } catch (error) {
+          if (signal.aborted) break
+          if (error instanceof NoAnswerError) {
+            result.isCutOff = true
+            break
+          }
+          console.error(error)
+          result.failed.push(nameOf(book))
+        }
+      }
+      return result
+    })
   }
 
   public async trash(
@@ -238,10 +303,10 @@ export class Bookshelf {
     )
   }
 
-  /** Lets the book that is on its way arrive, and sends no more. */
-  public stopSending(): void {
-    this.sending.abort()
-    this.sending = new AbortController()
+  /** Ends what was asked for of this kind. A book that is on its way to the Kindle still arrives. */
+  public stop(task: Task): void {
+    this.stopping[task].abort()
+    this.stopping[task] = new AbortController()
   }
 
   public async ejectKindle(
@@ -268,6 +333,31 @@ export class Bookshelf {
     return [...(this.library?.files ?? []), ...(this.kindle?.files ?? [])]
   }
 
+  private queryFor(id: number): LookUpQuery {
+    const file = this.library?.find(id)
+    if (!file?.epub) throw new Error("This book is no longer in the Library.")
+    const { authors, isbn } = file.epub.details
+    return { title: nameOf(file), authors, isbn }
+  }
+
+  /** False when the search found nothing to add. */
+  private async fillInOne(id: number, signal: AbortSignal): Promise<boolean> {
+    const { library } = this
+    const found = await this.calibre.lookUp(this.queryFor(id), signal)
+    const isFilledIn = await runJob(async () => {
+      // The job can have waited for another one.
+      signal.throwIfAborted()
+      // The user can have typed a description meanwhile.
+      const details = library?.find(id)?.epub?.details
+      const missing = details && found && missingDetails(details, found)
+      if (!missing) return false
+      await library.update(id, { details: missing, cover: null })
+      return true
+    })
+    this.announceShelf()
+    return isFilledIn
+  }
+
   private bothSides(): { library: Library; kindle: Kindle } {
     const { library, kindle } = this
     if (!library || !kindle)
@@ -281,40 +371,36 @@ export class Bookshelf {
     problemWhenNone?: string,
   ): Promise<SendResult> {
     // Taken here and not in the job, so that a Stop also counts while the job waits for its turn.
-    const { signal } = this.sending
-    return this.runVisibly(
-      "Sending",
-      async (onProgress) => {
-        const { library, kindle } = this.bothSides()
-        await library.scanOrFail()
-        await kindle.scanOrFail()
+    const { signal } = this.stopping.send
+    return this.runVisibly("send", async (onProgress) => {
+      const { library, kindle } = this.bothSides()
+      await library.scanOrFail()
+      await kindle.scanOrFail()
 
-        const deliveries = pairUp(library, kindle)
-          .filter(isWanted)
-          .flatMap(({ library: book, kindle: replaces }): Delivery[] =>
-            book ? [{ book, replaces }] : [],
-          )
-        if (deliveries.length === 0 && problemWhenNone)
-          throw new Error(problemWhenNone)
-        const result = await kindle.send(deliveries, {
-          onProgress: (done) => {
-            onProgress(done, deliveries.length)
-            this.announceShelf()
-          },
-          shouldStop: () => signal.aborted,
-        })
-        await kindle.scan()
-        return { ...result, isCutOff: result.isCutOff || !kindle.isConnected }
-      },
-      { canStop: true },
-    )
+      const deliveries = pairUp(library, kindle)
+        .filter(isWanted)
+        .flatMap(({ library: book, kindle: replaces }): Delivery[] =>
+          book ? [{ book, replaces }] : [],
+        )
+      if (deliveries.length === 0 && problemWhenNone)
+        throw new Error(problemWhenNone)
+      const result = await kindle.send(deliveries, {
+        onProgress: (done) => {
+          onProgress(done, deliveries.length)
+          this.announceShelf()
+        },
+        shouldStop: () => signal.aborted,
+      })
+      await kindle.scan()
+      return { ...result, isCutOff: result.isCutOff || !kindle.isConnected }
+    })
   }
 
   private openLibrary(): void {
     this.stopWatching?.()
     this.stopWatching = null
     const folder = this.settings.get("libraryFolder")
-    this.library = folder ? new Library(folder) : null
+    this.library = folder ? new Library(folder, this.calibre) : null
   }
 
   private openKindle(): void {
@@ -351,33 +437,45 @@ export class Bookshelf {
   }
 
   /** A job that the status bar shows while it runs. */
-  private async runVisibly<TResult>(
-    label: string,
+  private runVisibly<TResult>(
+    task: Activity["task"],
     job: (
       onProgress: (done: number, total: number) => void,
     ) => Promise<TResult>,
-    { canStop } = { canStop: false },
   ): Promise<TResult> {
+    return this.show(task, (onProgress) => runJob(() => job(onProgress)))
+  }
+
+  /** Shows in the status bar how far something is, from its first progress until it ends. */
+  private async show<TResult>(
+    task: Activity["task"],
+    run: (
+      onProgress: (done: number, total: number) => void,
+    ) => Promise<TResult>,
+  ): Promise<TResult> {
+    const key = Symbol(task)
+    const tell = (): void =>
+      this.onActivity([...this.activities.values()].at(-1) ?? null)
     try {
-      return await runJob(() =>
-        job((done, total) => this.onActivity({ label, done, total, canStop })),
-      )
+      return await run((done, total) => {
+        this.activities.set(key, { task, done, total })
+        tell()
+      })
     } finally {
-      this.onActivity(null)
+      this.activities.delete(key)
+      tell()
       this.announceShelf()
     }
   }
 
   private buildShelf(): Shelf {
-    return buildShelf(
-      pairUp(this.library, this.kindle),
-      {
-        libraryFolder:
-          this.library && displayPath(this.library.folder, this.home),
-        libraryProblem: this.library?.problem ?? null,
-      },
-      this.describeKindle(),
-    )
+    return buildShelf(pairUp(this.library, this.kindle), {
+      libraryFolder:
+        this.library && displayPath(this.library.folder, this.home),
+      libraryProblem: this.library?.problem ?? null,
+      kindle: this.describeKindle(),
+      hasCalibre: this.calibre.isInstalled,
+    })
   }
 
   private describeKindle(): KindleStatus {

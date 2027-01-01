@@ -162,7 +162,13 @@ describe("The panel", () => {
     )
     api.addFromKindle.mockImplementationOnce(async () => {
       changeShelf(shelfWith({ ...DUNE, id: 3, state: "synced" }, EMMA))
-      return { added: 1, alreadyThere: 0, unreadable: [], unsupported: [] }
+      return {
+        added: 1,
+        alreadyThere: 0,
+        unreadable: [],
+        unsupported: [],
+        needCalibre: [],
+      }
     })
     await user.click(button("Add to Library") as HTMLElement)
 

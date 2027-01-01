@@ -231,11 +231,16 @@ export const readPackage = async (
   const path = rootFile ? attribute(rootFile, "full-path") : null
 
   const { text, isLossy } = await readText(archive, path)
+  if (!path) throw new EpubError("There is no book in this file.")
+  const book = parsePackage(text, path)
+  return { ...book, isDamaged: book.isDamaged || isLossy }
+}
+
+export const parsePackage = (text: string, path: string): PackageDocument => {
   const { document, isDamaged } = parseXml(text)
   const root = document.documentElement
   const metadata = root && elementsNamed(root, "metadata")[0]
-  if (!path || !root || !metadata)
-    throw new EpubError("There is no book in this file.")
+  if (!root || !metadata) throw new EpubError("There is no book in this file.")
 
   const metas = elementsNamed(metadata, "meta")
   const items = readItems(root, posix.dirname(path))
@@ -243,7 +248,7 @@ export const readPackage = async (
   return {
     path,
     text,
-    isDamaged: isDamaged || isLossy,
+    isDamaged,
     isEpub3: Number.parseFloat(attribute(root, "version") ?? "2") >= 3,
     document,
     root,

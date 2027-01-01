@@ -2,12 +2,15 @@ import type {
   Activity,
   AddResult,
   Edit,
+  FillInResult,
   FolderOffer,
+  FoundDetails,
   SendResult,
   Setup,
   Shelf,
   Side,
   Theme,
+  Task,
 } from "./domain.ts"
 
 /** What the page can ask main. The page names a book by its number. */
@@ -31,6 +34,10 @@ export type Requests = {
   addDropped: (files: File[]) => Promise<AddResult>
   /** Writes an edit into the book itself. */
   updateBook: (id: number, edit: Edit) => Promise<void>
+  /** Searches for a book on the internet. Null when there is none like it. */
+  lookUp: (id: number) => Promise<FoundDetails | null>
+  /** Searches for books one after another, and adds what they do not have. */
+  fillIn: (ids: number[]) => Promise<FillInResult>
   trashBooks: (ids: number[]) => Promise<void>
   showInFinder: (id: number) => Promise<void>
 
@@ -38,9 +45,10 @@ export type Requests = {
   sync: () => Promise<SendResult>
   sendToKindle: (ids: number[]) => Promise<SendResult>
   replaceOnKindle: (id: number) => Promise<SendResult>
-  stopSending: () => Promise<void>
   addFromKindle: (ids: number[]) => Promise<AddResult>
   ejectKindle: () => Promise<void>
+  /** Ends all that was asked for of this kind. A book that is on its way to the Kindle still arrives. */
+  stop: (task: Task) => Promise<void>
 }
 
 type Listen<TValue> = (listener: (value: TValue) => void) => () => void
@@ -70,14 +78,16 @@ export const CHANNELS = {
   chooseBooks: "books:choose",
   addDropped: "books:add-dropped",
   updateBook: "books:update",
+  lookUp: "books:look-up",
+  fillIn: "books:fill-in",
   trashBooks: "books:trash",
   showInFinder: "books:show-in-finder",
   sync: "kindle:sync",
   sendToKindle: "kindle:send",
   replaceOnKindle: "kindle:replace",
-  stopSending: "kindle:stop-sending",
   addFromKindle: "books:add-from-kindle",
   ejectKindle: "kindle:eject",
+  stop: "activity:stop",
   onShelfChanged: "shelf:changed",
   onActivity: "activity",
 } as const satisfies Record<keyof Api, string>

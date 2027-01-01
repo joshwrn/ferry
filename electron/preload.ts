@@ -35,15 +35,17 @@ const api: Api = {
     ),
   updateBook: (id, edit) =>
     ipcRenderer.invoke(CHANNELS.updateBook, { id, edit }),
+  lookUp: (id) => ipcRenderer.invoke(CHANNELS.lookUp, id),
+  fillIn: (ids) => ipcRenderer.invoke(CHANNELS.fillIn, ids),
   trashBooks: (ids) => ipcRenderer.invoke(CHANNELS.trashBooks, ids),
   showInFinder: (id) => ipcRenderer.invoke(CHANNELS.showInFinder, id),
 
   sync: () => ipcRenderer.invoke(CHANNELS.sync),
   sendToKindle: (ids) => ipcRenderer.invoke(CHANNELS.sendToKindle, ids),
   replaceOnKindle: (id) => ipcRenderer.invoke(CHANNELS.replaceOnKindle, id),
-  stopSending: () => ipcRenderer.invoke(CHANNELS.stopSending),
   addFromKindle: (ids) => ipcRenderer.invoke(CHANNELS.addFromKindle, ids),
   ejectKindle: () => ipcRenderer.invoke(CHANNELS.ejectKindle),
+  stop: (task) => ipcRenderer.invoke(CHANNELS.stop, task),
 
   onShelfChanged: listenTo("onShelfChanged"),
   onActivity: listenTo("onActivity"),
