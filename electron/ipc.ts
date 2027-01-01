@@ -140,8 +140,9 @@ export const registerIpc = (
   )
   handle("openBook", async (value) => {
     const file = bookshelf.findFile(Id.parse(value))
-    if (file && (await shell.openPath(file.path)) !== "")
-      throw new Error("macOS could not open this book.")
+    if (!file) return
+    const problem = await shell.openPath(file.path)
+    if (problem) throw new Error("macOS could not open this book.")
   })
   handle("showInFinder", (value) => {
     const file = bookshelf.findFile(Id.parse(value))

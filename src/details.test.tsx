@@ -504,12 +504,22 @@ describe("Opening a book in another app", () => {
     await act(async () => disk.resolve())
     await waitFor(() => expect(api.openBook).toHaveBeenCalledWith(1))
   })
+
+  it("does not open it when that fails", async () => {
+    const { api, user } = await openDetails()
+    api.updateBook.mockRejectedValueOnce(new Error("The disk is full."))
+    await user.type(field("Title"), " II")
+    await user.click(button("Open in default app") as HTMLElement)
+
+    expect(await screen.findByRole("alert")).toBeVisible()
+    expect(api.openBook).not.toHaveBeenCalled()
+  })
 })
 
 describe("A new cover", () => {
   const PICTURE = new File(["x"], "cover.png", { type: "image/png" })
-  const paste = (types: string[], files: File[], text = "text"): boolean => {
-    const clipboardData = { types, files, getData: () => text }
+  const paste = (files: File[], text = ""): boolean => {
+    const clipboardData = { files, getData: () => text }
     return !fireEvent.paste(document.activeElement ?? document.body, {
       clipboardData,
     })
@@ -520,7 +530,7 @@ describe("A new cover", () => {
       "Dune",
       shelfWith({ ...DUNE, coverType: "image/png" }),
     )
-    expect(paste(["Files"], [PICTURE])).toBe(true)
+    expect(paste([PICTURE])).toBe(true)
     await user.click(await screen.findByRole("button", { name: /^Save/ }))
 
     expect(fitCover).toHaveBeenCalledWith(PICTURE, "image/png")
@@ -531,16 +541,17 @@ describe("A new cover", () => {
     await waitFor(() => expect(button(/^Save/)).toBeNull())
   })
 
-  it("is not what a paste with text in it is for", async () => {
-    await openDetails()
-    expect(paste(["text/plain", "Files"], [PICTURE])).toBe(false)
-  })
+  it.each(["Sand", "Dune: Messiah"])(
+    "is not what a paste with text in it is for: %s",
+    async (text) => {
+      await openDetails()
+      expect(paste([PICTURE], text)).toBe(false)
+    },
+  )
 
   it("can come with its own address, as Safari copies it", async () => {
     await openDetails()
-    expect(
-      paste(["text/plain", "Files"], [PICTURE], "https://example.com/a.png"),
-    ).toBe(true)
+    expect(paste([PICTURE], "https://example.com/a.png")).toBe(true)
     expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
   })
 
@@ -584,6 +595,7 @@ describe("A new cover", () => {
     await act(async () => website.resolve(new Uint8Array([7])))
     expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
     expect(screen.queryByText("Downloading…")).toBeNull()
+    expect(vi.mocked(fitCover).mock.lastCall?.[0].size).toBe(1)
     expect(api.downloadPicture).toHaveBeenCalledExactlyOnceWith(
       "https://example.com/a.png",
     )
@@ -622,8 +634,8 @@ describe("A new cover", () => {
     const { user, api } = await openDetails()
     const large = Promise.withResolvers<string>()
     vi.mocked(fitCover).mockReturnValueOnce(large.promise)
-    paste(["Files"], [new File(["x"], "large.png", { type: "image/png" })])
-    paste(["Files"], [PICTURE])
+    paste([new File(["x"], "large.png", { type: "image/png" })])
+    paste([PICTURE])
     await screen.findByRole("button", { name: /^Save/ })
     await act(async () => large.resolve("data:image/jpeg;base64,CQkJ"))
     await user.click(button(/^Save/) as HTMLElement)
@@ -637,7 +649,7 @@ describe("A new cover", () => {
     const { user, api } = await openDetails()
     const large = Promise.withResolvers<string>()
     vi.mocked(fitCover).mockReturnValueOnce(large.promise)
-    paste(["Files"], [PICTURE])
+    paste([PICTURE])
     await user.click(book("Emma"))
     await act(async () => large.resolve("data:image/jpeg;base64,CQkJ"))
 
@@ -652,7 +664,7 @@ describe("A new cover", () => {
   it("says why a picture cannot be used", async () => {
     await openDetails()
     vi.mocked(fitCover).mockRejectedValueOnce(new Error("Not a picture."))
-    paste(["Files"], [PICTURE])
+    paste([PICTURE])
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not a picture.")
     expect(button(/^Save/)).toBeNull()

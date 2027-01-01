@@ -53,10 +53,10 @@ export const commandsFor = (
     label: "Add to Library",
     run: actions.addToLibrary,
   }
-  const open: BookCommand = {
+  const openInDefaultApp: BookCommand = {
     icon: BookOpenIcon,
     label: "Open in default app",
-    run: actions.open,
+    run: actions.openInDefaultApp,
   }
   const showInFinder: BookCommand = {
     icon: FolderSearchIcon,
@@ -77,7 +77,7 @@ export const commandsFor = (
       ? [addToLibrary]
       : []),
     ...(isInLibrary ? [search] : []),
-    open,
+    openInDefaultApp,
     showInFinder,
     ...(isInLibrary ? [trash] : []),
   ]

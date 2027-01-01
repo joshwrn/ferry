@@ -1,4 +1,4 @@
-/** More than any cover, and little enough to hold. */
+/** More than any cover, and little enough to hold in memory. */
 const MAX_SIZE = 50 * 2 ** 20
 
 const TIMEOUT = 20_000

@@ -76,7 +76,7 @@ export const StatusBar = ({
       <Button
         variant="ghost"
         size="xs"
-        className="-mr-2"
+        className="-mr-2.5"
         onClick={() => void window.api.stop(activity.task)}
       >
         <SquareIcon className="size-3 fill-current" />

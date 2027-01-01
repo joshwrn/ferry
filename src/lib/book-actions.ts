@@ -21,7 +21,7 @@ export type BookAction = () => void
 
 /** What can be done with the selected books. Null is what cannot be done now. */
 export type BookActions = Record<
-  | "open"
+  | "openInDefaultApp"
   | "showInFinder"
   | "send"
   | "replace"
@@ -65,7 +65,7 @@ export const useBookActions = (
     mutationFn: (ids: number[]) => window.api.trashBooks(ids),
   })
 
-  const openBook = useMutation({
+  const openInDefaultApp = useMutation({
     mutationFn: async (book: Book) => {
       // So that the other app shows what the user has just typed.
       if (await editor.saveChanges()) await window.api.openBook(book.id)
@@ -132,7 +132,7 @@ export const useBookActions = (
   const canReach = single && (isConnected || single.state !== "onlyOnKindle")
   return {
     actions: {
-      open: canReach ? () => openBook.mutate(single) : null,
+      openInDefaultApp: canReach ? () => openInDefaultApp.mutate(single) : null,
       showInFinder: canReach ? () => showInFinder(single) : null,
       send: isConnected && unsent.length > 0 ? send : null,
       replace:
