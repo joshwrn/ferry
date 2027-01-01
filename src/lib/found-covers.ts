@@ -66,8 +66,9 @@ export const usePreview = (preview: string): UseQueryResult<string> =>
     staleTime: Infinity,
   })
 
-/** The small picture of a cover, which is there at once, and the large one when it is downloaded. */
-export const useLargePicture = ({
+/** The small and the large picture of a cover, each when it is downloaded. Without a large one when there is
+ * only one. */
+export const useCoverPictures = ({
   preview,
   picture,
 }: CoverOption): { small?: string; large?: string } => {

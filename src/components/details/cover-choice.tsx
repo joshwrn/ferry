@@ -1,16 +1,17 @@
-import type { ReactElement, ReactNode } from "react"
+import { useState, type ReactElement, type ReactNode } from "react"
 import type { Book } from "@shared/domain"
 
 import {
-  useLargePicture,
+  useCoverPictures,
   usePreview,
   type CoverOption,
 } from "@/lib/found-covers"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
 
-const FoundCover = ({ option }: { option: CoverOption }): ReactElement => {
-  const { small, large } = useLargePicture(option)
+const LargeCover = ({ option }: { option: CoverOption }): ReactElement => {
+  const { small, large } = useCoverPictures(option)
+  const [broken, setBroken] = useState<string>()
   return (
     <span className="relative block aspect-2/3 overflow-hidden rounded-lg bg-foreground/5 shadow-edge">
       {small && (
@@ -20,11 +21,13 @@ const FoundCover = ({ option }: { option: CoverOption }): ReactElement => {
           className="absolute inset-0 size-full object-cover"
         />
       )}
-      {large && (
+      {large && large !== broken && (
         <img
           src={large}
           alt=""
           className="absolute inset-0 size-full animate-in object-cover duration-200 fade-in"
+          // A website can answer with something else, and the small one is still good.
+          onError={() => setBroken(large)}
         />
       )}
     </span>
@@ -43,8 +46,7 @@ export const ChosenCover = ({
   // A low window keeps room for the other covers below it.
   <div className="mx-auto w-full max-w-[calc((100vh-18rem)/2)] shrink-0">
     {chosen ? (
-      // The large picture of the one before would otherwise stay until this one has its own.
-      <FoundCover key={chosen.id} option={chosen} />
+      <LargeCover option={chosen} />
     ) : (
       <BookCover book={book} className="rounded-lg" />
     )}
@@ -69,7 +71,9 @@ const Tile = ({
       aria-label={label}
       checked={isChosen}
       onChange={onChoose}
-      className="peer absolute inset-0 opacity-0"
+      // The arrow keys then stop with the whole tile above the fade. Chromium ignores a scroll padding on
+      // the fieldset.
+      className="peer absolute inset-0 scroll-mt-2 scroll-mb-7 opacity-0"
     />
     <span
       className={cn(
@@ -132,7 +136,7 @@ export const CoverChoice = ({
   <fieldset
     aria-label="Cover"
     // The padding is for the outline of a tile, which would otherwise be cut off.
-    className="-mx-2 -mt-2 min-h-0 overflow-y-auto [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] px-2 pt-2 pb-6"
+    className="-mx-2 -mt-2 -mb-4 min-h-0 overflow-y-auto [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] px-2 pt-2 pb-6"
   >
     <div className="grid grid-cols-4 gap-2">
       <Tile

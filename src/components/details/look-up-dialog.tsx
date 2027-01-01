@@ -44,7 +44,7 @@ const Value = ({
   </span>
 )
 
-/** The value that the book will have is bright, and the other one is grey. */
+/** One detail: what the book has now, and what the search found. */
 const Row = ({
   finding: { label, now, found },
   isTaken,
@@ -133,7 +133,7 @@ const LookUpContent = ({
   const covers = [
     ...(foundCovers.data ?? []),
     // The covers from the websites go first, and would push this one away from under the pointer.
-    ...(data?.cover && !isOther && !foundCovers.isLoading ? [data.cover] : []),
+    ...(data?.cover && !isOther && foundCovers.isFetched ? [data.cover] : []),
   ].filter(({ id }) => !brokenCovers.has(id))
   const firstCover = book.coverKey
     ? null
@@ -166,22 +166,18 @@ const LookUpContent = ({
         />
       )
     if (!book.coverType) return null
-    // calibre can find one too.
+    // calibre can find a cover too. Without this, "No covers found." would show before it is done.
     if (isFetching || foundCovers.isFetching)
       return (
-        <p className="pb-4 text-xs text-muted-foreground">
-          Searching for covers…
-        </p>
+        <p className="text-xs text-muted-foreground">Searching for covers…</p>
       )
     if (foundCovers.error)
       return (
-        <p role="alert" className="pb-4 text-xs text-destructive select-text">
+        <p role="alert" className="text-xs text-destructive select-text">
           {reasonOf(foundCovers.error)}
         </p>
       )
-    return (
-      <p className="pb-4 text-xs text-muted-foreground">No covers found.</p>
-    )
+    return <p className="text-xs text-muted-foreground">No covers found.</p>
   }
 
   const renderDetails = (): ReactNode => {
@@ -233,7 +229,10 @@ const LookUpContent = ({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="leading-snug wrap-anywhere">
+        <DialogTitle
+          title={book.name}
+          className="line-clamp-2 leading-snug wrap-anywhere"
+        >
           Look up “{book.name}”
         </DialogTitle>
         {hasChoices && (
@@ -244,12 +243,15 @@ const LookUpContent = ({
         )}
       </DialogHeader>
       <div className="-mx-4 -mb-4 grid min-h-0 grid-cols-[12rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-6 border-t border-border/60 px-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <div className="flex min-h-0 flex-col gap-3 pt-4">
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-clip pt-4 pb-4">
           <p className="text-xs font-medium">Cover</p>
           <ChosenCover book={book} chosen={chosenCover} />
           {renderCovers()}
         </div>
-        <div className="-mr-4 min-h-0 overflow-y-auto [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] pr-4 pb-6">
+        <div
+          // Without the scroll padding, the keyboard could reach a checkbox that the header covers.
+          className="-mr-4 -ml-2 min-h-0 scroll-pt-14 scroll-pb-8 overflow-y-auto [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] pr-4 pb-6 pl-2"
+        >
           {renderDetails()}
         </div>
       </div>
