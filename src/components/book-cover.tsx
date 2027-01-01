@@ -24,13 +24,15 @@ const clothOf = (name: string): string | undefined => {
 const PlainCover = ({
   book,
   isSmall,
+  hasMarks,
 }: {
   book: Book
   isSmall: boolean
+  hasMarks: boolean
 }): ReactElement => (
   <span
     className={cn(
-      "flex size-full flex-col justify-between overflow-hidden text-white",
+      "flex size-full flex-col justify-between overflow-hidden text-left text-white",
       book.problem ? "bg-neutral-500" : clothOf(book.name),
       !isSmall && "border-l-6 border-black/20 p-3",
     )}
@@ -41,8 +43,9 @@ const PlainCover = ({
           dir="auto"
           className={cn(
             // Always room for one mark, or the title would wrap anew as its mark fades out.
-            "line-clamp-5 pr-6 text-left text-sm leading-snug font-medium wrap-anywhere",
-            marksOf(book).length > 1 && "pr-13",
+            "line-clamp-5 text-sm leading-snug font-medium wrap-anywhere",
+            hasMarks && "pr-6",
+            hasMarks && marksOf(book).length > 1 && "pr-13",
           )}
         >
           {book.name}
@@ -55,18 +58,28 @@ const PlainCover = ({
   </span>
 )
 
-/** The cover of a book at 2:3, with its marks in the corner. */
+/** The cover of a book at 2:3. */
 export const BookCover = ({
   book,
   isSmall = false,
+  hasMarks = false,
+  newCover = "",
   className,
 }: {
   book: Book
   isSmall?: boolean
+  /** Shows what is not as it should be in the corner. */
+  hasMarks?: boolean
+  /** The address of a picture that takes the place of the cover. */
+  newCover?: string
   className?: string
 }): ReactElement => {
   const [failedKey, setFailedKey] = useState<string | null>(null)
-  const hasPicture = book.coverKey !== null && book.coverKey !== failedKey
+  const ownCover =
+    book.coverKey !== null && book.coverKey !== failedKey
+      ? `cover://thumb/${book.coverKey}`
+      : ""
+  const picture = newCover || ownCover
 
   return (
     <span
@@ -76,9 +89,9 @@ export const BookCover = ({
         className,
       )}
     >
-      {hasPicture ? (
+      {picture ? (
         <img
-          src={`cover://thumb/${book.coverKey}`}
+          src={picture}
           alt=""
           loading="lazy"
           decoding="async"
@@ -87,9 +100,9 @@ export const BookCover = ({
           className="size-full object-cover"
         />
       ) : (
-        <PlainCover book={book} isSmall={isSmall} />
+        <PlainCover book={book} isSmall={isSmall} hasMarks={hasMarks} />
       )}
-      {!isSmall && (
+      {hasMarks && (
         <BookMarks
           book={book}
           isOnCover

@@ -1,18 +1,29 @@
-import { stat } from "node:fs/promises"
+import { mkdtemp, rm, stat } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import path from "node:path"
 
-import type { AddResult, Details } from "../shared/domain.ts"
-import { isEpubName, scanBooks, type BookFile } from "./book-files.ts"
-import { EpubError, readEpub, type Epub } from "./epub/index.ts"
+import type { AddResult, Details, Edit } from "../shared/domain.ts"
 import {
+  assertUnchanged,
+  isEpubName,
+  scanBooks,
+  type BookFile,
+} from "./book-files.ts"
+import { EpubError, readEpub, writeEpub, type Epub } from "./epub/index.ts"
+import {
+  asSaveError,
   canonical,
   existingPath,
   folderProblem,
   freePath,
   isFolder,
+  isTaken,
+  listContent,
   makeFolder,
+  move,
   placeNew,
   removeEmptyFolders,
+  replaceFile,
   safeName,
   walk,
 } from "./files.ts"
@@ -52,6 +63,17 @@ const findFiles = async (sources: string[]): Promise<Found> => {
     )
   }
   return found
+}
+
+/** Moves a book, or a folder that it is in. The next scan knows the book by `file.path`, so that goes along
+ * at once, also when a later move fails. */
+const moveWith = async (
+  file: BookFile,
+  from: string,
+  to: string,
+): Promise<void> => {
+  await move(from, to)
+  file.path = path.join(to, path.relative(from, file.path))
 }
 
 const withoutExtension = (file: string): string =>
@@ -137,6 +159,27 @@ export class Library {
     return result
   }
 
+  /** Writes an edit into a book, and moves the book to where its new details put it. */
+  public async update(id: number, edit: Edit): Promise<void> {
+    await this.scanOrFail()
+    const file = this.find(id)
+    if (!file) throw new Error("This book is no longer in the Library.")
+
+    const folder = await mkdtemp(path.join(tmpdir(), "better-calibre-"))
+    try {
+      const edited = path.join(folder, "edited.epub")
+      const details = await writeEpub(file.path, edited, edit)
+      await replaceFile(edited, file.path, () => assertUnchanged(file))
+      // The edit is saved now. A book in the wrong folder is still a whole book.
+      await this.rehome(file, details).catch(console.error)
+    } catch (error) {
+      throw asSaveError(error)
+    } finally {
+      await rm(folder, { recursive: true, force: true })
+      await this.scan()
+    }
+  }
+
   /** Moves the files to the Trash, and removes the folders that this leaves empty. */
   public async trash(
     ids: number[],
@@ -153,6 +196,41 @@ export class Library {
     } finally {
       await this.scan()
     }
+  }
+
+  /** Moves a book to where its details put it. Its folder moves along when nothing else is in it, because
+   * the age of the folder is the date the book was added. */
+  private async rehome(file: BookFile, details: Details): Promise<void> {
+    if (!details.title) return
+    const { folders, name } = placeOf(details, file.path)
+    const oldFolder = path.dirname(file.path)
+    const authorFolder = await existingPath(this.folder, folders[0])
+    const titleFolder = await existingPath(authorFolder, folders[1])
+    await makeFolder(authorFolder)
+
+    const hasOwnFolder =
+      path.dirname(path.dirname(oldFolder)) === this.folder &&
+      (await listContent(oldFolder)).length === 1
+    const isFree = titleFolder === oldFolder || !(await isTaken(titleFolder))
+    const canMoveFolder = hasOwnFolder && isFree
+    const newFolder = canMoveFolder
+      ? path.join(authorFolder, folders[1])
+      : titleFolder
+    if (canMoveFolder) await moveWith(file, oldFolder, newFolder)
+    else await makeFolder(newFolder)
+    await moveWith(
+      file,
+      file.path,
+      await freePath(newFolder, name, ".epub", file.path),
+    )
+    await removeEmptyFolders(
+      canMoveFolder ? path.dirname(oldFolder) : oldFolder,
+      this.folder,
+    )
+
+    // An author of whom this is the only book can get another case as well.
+    if ((await listContent(authorFolder)).length === 1)
+      await moveWith(file, authorFolder, path.join(this.folder, folders[0]))
   }
 
   /** Copies one book to where its details put it. */

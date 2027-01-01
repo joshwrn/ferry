@@ -18,18 +18,29 @@ import {
 
 type Mark = { icon: LucideIcon; label: string }
 
+/** How a book is on the Kindle. Null is what the app cannot say. */
+export const KINDLE_TEXTS: Record<BookState, string | null> = {
+  unknown: null,
+  unreadable: null,
+  synced: "On your Kindle",
+  otherEdition: "Another edition is on your Kindle",
+  missing: "Not on your Kindle",
+  changed: "Changed since the last Sync",
+  onlyOnKindle: "Only on your Kindle",
+}
+
 /** What the corner of a cover says about the Kindle. A book that is fine there says nothing. */
-const KINDLE_MARKS: Partial<Record<BookState, Mark>> = {
-  missing: { icon: CircleDashedIcon, label: "Not on your Kindle" },
-  changed: { icon: RefreshCwIcon, label: "Changed since the last Sync" },
-  onlyOnKindle: { icon: TabletIcon, label: "Only on your Kindle" },
+const KINDLE_ICONS: Partial<Record<BookState, LucideIcon>> = {
+  missing: CircleDashedIcon,
+  changed: RefreshCwIcon,
+  onlyOnKindle: TabletIcon,
 }
 
 export const marksOf = ({ state, problem }: Book): Mark[] => {
-  const kindle = KINDLE_MARKS[state]
+  const icon = KINDLE_ICONS[state]
   return [
     ...(problem ? [{ icon: TriangleAlertIcon, label: problem }] : []),
-    ...(kindle ? [kindle] : []),
+    ...(icon ? [{ icon, label: KINDLE_TEXTS[state] ?? "" }] : []),
   ]
 }
 

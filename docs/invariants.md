@@ -5,6 +5,7 @@
    is rebuilt. That forgets how the window shows the books (grid or list, and the order), and no more.
 2. **A book file is replaced whole or not at all.** A new file is written beside its place under a
    temporary name, flushed, and renamed. One function is allowed to overwrite a book, and one never does.
+   The one that does looks again right before the rename, and leaves a book alone that has changed since.
 3. **A book on the Kindle is overwritten only by a book with the same text key**, and never renamed,
    moved or deleted. KOReader finds the reading position by the path, and stores it as a place in the
    chapters. The one exception is "Replace the Kindle's copy", which the user confirms
@@ -15,3 +16,7 @@
 5. **The page cannot name a file.** It sends the number that main gave to a book, and main looks up the
    path.
 6. **A book's own HTML is never put in the page.**
+7. **An edit changes the details and the cover, and nothing else.** The new file is read back and compared
+   before it takes the place of the old one (`docs/adr/0003-the-app-writes-epubs-itself.md`).
+8. **What the user typed is kept until it is in the book, or until they drop it.** A save that fails gives
+   it back, also when the user has gone to another book or the Library is away (`src/lib/editor.ts`).

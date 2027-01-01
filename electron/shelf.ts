@@ -27,6 +27,7 @@ const toBook = (
     name: details.title ?? path.parse(file).name,
     details,
     coverKey: epub?.hasCover ? epub.contentsKey : null,
+    coverType: epub?.coverType ?? null,
     addedAt,
     problem,
     lock: epub?.lock ?? null,

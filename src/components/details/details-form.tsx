@@ -1,0 +1,181 @@
+import {
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react"
+import { useWatch } from "react-hook-form"
+import type { Book } from "@shared/domain"
+
+import { useDetailsForm } from "@/lib/details-form"
+import type { Editor } from "@/lib/editor"
+import { SHORTCUTS, shortcutPressed } from "@/lib/shortcuts"
+import { BookCover } from "@/components/book-cover"
+import { CoverField } from "@/components/details/cover-field"
+import { MoreFields } from "@/components/details/more-fields"
+import { TextField } from "@/components/details/text-field"
+import { Button } from "@/components/ui/button"
+import { Form } from "@/components/ui/form"
+import { Kbd } from "@/components/ui/kbd"
+
+/** A field with its label and its message (`components/ui/form.tsx`). */
+const FIELD = "[data-slot=form-item]"
+
+/** Why the details cannot be changed, or null when they can. */
+const whyReadOnly = ({ state, lock }: Book): string | null =>
+  state === "onlyOnKindle" ? "Add it to your Library to change it." : lock
+
+/** The details of one book, to read and to change. */
+export const DetailsForm = ({
+  book,
+  editor,
+  children,
+}: {
+  book: Book
+  editor: Editor
+  /** What goes between the cover and the fields. */
+  children: ReactNode
+}): ReactElement => {
+  const { form, handle, isSaving, setCover } = useDetailsForm(book, editor)
+  useImperativeHandle(editor.form, () => handle)
+  const element = useRef<HTMLFormElement>(null)
+  const { control } = form
+  const { errors, isDirty } = form.formState
+  const newCover = useWatch({ control, name: "cover" })
+
+  const lock = whyReadOnly(book)
+  const isReadOnly = lock !== null
+  const note =
+    book.coverType || lock
+      ? lock
+      : "The app can only change a cover that is a JPEG, a PNG or a WebP."
+
+  useLayoutEffect(() => {
+    // Save and Revert leave with the last change, and can take the keyboard along.
+    if (!isDirty && document.activeElement === document.body)
+      element.current?.focus()
+  }, [isDirty])
+
+  useLayoutEffect(() => {
+    // The bar with Save and the messages take room, and would cover the field that the user is in.
+    const field =
+      document.activeElement?.closest(FIELD) ??
+      element.current?.querySelector("[aria-invalid=true]")?.closest(FIELD)
+    void field?.scrollIntoView({ block: "nearest" })
+  }, [isDirty, Object.keys(errors).join()])
+
+  const save = (): void => {
+    if (!isSaving) void handle.save()
+  }
+  const pressKey = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented) return
+    if (event.key === "Escape" && isDirty) {
+      event.preventDefault()
+      // What is on its way into the book can no longer be dropped.
+      if (!isSaving) handle.discard()
+    } else if (shortcutPressed(event.nativeEvent) === SHORTCUTS.save) {
+      event.preventDefault()
+      save()
+    }
+  }
+
+  const field = { control, isReadOnly }
+  return (
+    <Form {...form}>
+      <form
+        ref={element}
+        noValidate
+        aria-label={`Details of ${book.name}`}
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 flex-col outline-none"
+        onKeyDown={pressKey}
+        onSubmit={(event) => {
+          event.preventDefault()
+          save()
+        }}
+      >
+        <div className="flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-5 pt-3 pb-6">
+          {book.coverType && !isReadOnly ? (
+            <CoverField
+              book={book}
+              type={book.coverType}
+              value={newCover}
+              onChange={setCover}
+            />
+          ) : (
+            <BookCover book={book} className="w-36 self-center shadow-md" />
+          )}
+          {children}
+          {note && (
+            <p className="text-center text-xs text-pretty text-muted-foreground">
+              {note}
+            </p>
+          )}
+          <TextField {...field} name="title" label="Title" />
+          <TextField
+            {...field}
+            name="authors"
+            label="Authors"
+            placeholder="Terry Pratchett & Neil Gaiman"
+          />
+          <div className="flex gap-3">
+            <TextField
+              {...field}
+              name="series"
+              label="Series"
+              className="min-w-0 flex-1"
+            />
+            <TextField
+              {...field}
+              name="seriesNumber"
+              label="Number"
+              className="w-18"
+            />
+          </div>
+          <TextField {...field} name="description" label="Description" isLong />
+          <MoreFields
+            {...field}
+            book={book}
+            mustShow={errors.year !== undefined}
+          />
+        </div>
+        {isDirty && (
+          <div className="flex animate-in flex-col gap-2 border-t border-border/60 px-5 py-3 fade-in slide-in-from-bottom-2">
+            {errors.root && (
+              <p
+                role="alert"
+                className="text-xs text-pretty wrap-anywhere text-destructive select-text"
+              >
+                {errors.root.message}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="ghost"
+                disabled={isSaving}
+                onClick={handle.discard}
+              >
+                Revert
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSaving}
+                // A save that fails then leaves the keyboard here.
+                focusableWhenDisabled
+                className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+              >
+                {isSaving ? "Saving…" : "Save"}
+                <Kbd
+                  keys={SHORTCUTS.save.keys}
+                  className="bg-primary-foreground/10 text-primary-foreground/70"
+                />
+              </Button>
+            </div>
+          </div>
+        )}
+      </form>
+    </Form>
+  )
+}

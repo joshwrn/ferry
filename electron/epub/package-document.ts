@@ -8,24 +8,38 @@ import { tidyLine } from "./tidy.ts"
 const MAX_XML_SIZE = 10 * 2 ** 20
 
 export const OPF = "http://www.idpf.org/2007/opf"
+export const DC = "http://purl.org/dc/elements/1.1/"
 
 /** Some books use these prefixes and never declare them. */
 const NAMESPACES = {
   opf: OPF,
-  dc: "http://purl.org/dc/elements/1.1/",
+  dc: DC,
   dcterms: "http://purl.org/dc/terms/",
   xsi: "http://www.w3.org/2001/XMLSchema-instance",
   calibre: "http://calibre.kovidgoyal.net/2009/metadata",
 }
 
-const decodeXml = (bytes: Buffer): string => {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe)
-    return new TextDecoder("utf-16le").decode(bytes)
-  if (bytes[0] === 0xfe && bytes[1] === 0xff)
-    return new TextDecoder("utf-16be").decode(bytes)
+const encodingOf = (bytes: Buffer): string => {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return "utf-16le"
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return "utf-16be"
   const declaration = bytes.subarray(0, 200).toString("latin1")
-  const encoding = /encoding=["']([\w-]+)/.exec(declaration)?.[1]
-  return new TextDecoder(encoding ?? "utf-8").decode(bytes)
+  return /encoding\s*=\s*["']([\w-]+)/.exec(declaration)?.[1] ?? "utf-8"
+}
+
+type XmlText = {
+  text: string
+  /** Some letters are not in the encoding that the file names, and are lost in the text. */
+  isLossy: boolean
+}
+
+const decodeXml = (bytes: Buffer): XmlText => {
+  const encoding = encodingOf(bytes)
+  try {
+    const text = new TextDecoder(encoding, { fatal: true }).decode(bytes)
+    return { text, isLossy: false }
+  } catch {
+    return { text: new TextDecoder(encoding).decode(bytes), isLossy: true }
+  }
 }
 
 /** `indexOf` and not a pattern, which takes minutes on a book that was made to hang the app. */
@@ -49,11 +63,18 @@ export const blankOut = (text: string): string => {
   let blanked = ""
   let position = 0
   while (true) {
-    const start = rest.indexOf("<!--", position)
-    const end = start < 0 ? -1 : rest.indexOf("-->", start + 4)
-    if (end < 0) return blanked + rest.slice(position)
-    blanked += rest.slice(position, start) + " ".repeat(end + 3 - start)
-    position = end + 3
+    const start = rest.indexOf("<!", position)
+    if (start < 0) return blanked + rest.slice(position)
+    const isComment = rest.startsWith("<!--", start)
+    // In a CDATA section a comment is text, such as the one of a description in HTML.
+    const isText = rest.startsWith("<![CDATA[", start)
+    const mark = isComment ? "-->" : "]]>"
+    const close = isComment || isText ? rest.indexOf(mark, start + 4) : start
+    if (close < 0) return blanked + rest.slice(position)
+    const end = isComment || isText ? close + mark.length : start + 2
+    blanked += rest.slice(position, isComment ? start : end)
+    if (isComment) blanked += " ".repeat(end - start)
+    position = end
   }
 }
 
@@ -122,6 +143,8 @@ export type PackageDocument = {
   path: string
   text: string
   isDamaged: boolean
+  isEpub3: boolean
+  document: Document
   root: Element
   metadata: Element
   metas: Element[]
@@ -190,7 +213,7 @@ const findCover = (items: Item[], metas: Element[]): Item | null => {
 const readText = async (
   archive: Archive,
   path: string | null,
-): Promise<string> => {
+): Promise<XmlText> => {
   const entry = path ? archive.find(path) : undefined
   if (!entry) throw new EpubError("There is no book in this file.")
   return decodeXml(await archive.read(entry, MAX_XML_SIZE))
@@ -199,12 +222,15 @@ const readText = async (
 export const readPackage = async (
   archive: Archive,
 ): Promise<PackageDocument> => {
-  const container = parseXml(await readText(archive, "META-INF/container.xml"))
-    .document.documentElement
+  const { text: containerText } = await readText(
+    archive,
+    "META-INF/container.xml",
+  )
+  const container = parseXml(containerText).document.documentElement
   const rootFile = container && elementsNamed(container, "rootfile")[0]
   const path = rootFile ? attribute(rootFile, "full-path") : null
 
-  const text = await readText(archive, path)
+  const { text, isLossy } = await readText(archive, path)
   const { document, isDamaged } = parseXml(text)
   const root = document.documentElement
   const metadata = root && elementsNamed(root, "metadata")[0]
@@ -217,7 +243,9 @@ export const readPackage = async (
   return {
     path,
     text,
-    isDamaged,
+    isDamaged: isDamaged || isLossy,
+    isEpub3: Number.parseFloat(attribute(root, "version") ?? "2") >= 3,
+    document,
     root,
     metadata,
     metas,

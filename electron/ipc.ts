@@ -8,7 +8,12 @@ import {
 } from "electron"
 import { z } from "zod"
 
-import { SIDES, THEMES, type Side } from "../shared/domain.ts"
+import {
+  SIDES,
+  THEMES,
+  type EditableDetails,
+  type Side,
+} from "../shared/domain.ts"
 import { CHANNELS, type Events, type Requests } from "../shared/ipc.ts"
 import type { Bookshelf } from "./bookshelf.ts"
 import { ejectVolume } from "./eject.ts"
@@ -41,6 +46,27 @@ const pickPaths = async (options: OpenDialogOptions): Promise<string[]> => {
 
 const Id = z.number().int()
 const Ids = z.array(Id)
+
+const NullableText = z.string().nullable()
+
+const EDITABLE_DETAILS = {
+  title: NullableText,
+  authors: z.array(z.string()),
+  series: z.object({ name: z.string(), number: z.number() }).nullable(),
+  description: NullableText,
+  publisher: NullableText,
+  year: NullableText,
+  language: NullableText,
+  tags: z.array(z.string()),
+} satisfies Record<keyof EditableDetails, z.ZodType>
+
+const UpdateBook = z.object({
+  id: Id,
+  edit: z.object({
+    details: z.object(EDITABLE_DETAILS).partial(),
+    cover: z.instanceof(Uint8Array).nullable(),
+  }),
+})
 
 const FOLDER_DIALOGS: Record<Side, OpenDialogOptions> = {
   library: {
@@ -96,6 +122,10 @@ export const registerIpc = (
   handle("addDropped", (value) =>
     bookshelf.add(z.array(z.string()).parse(value)),
   )
+  handle("updateBook", (value) => {
+    const { id, edit } = UpdateBook.parse(value)
+    return bookshelf.update(id, edit)
+  })
   handle("trashBooks", (value) =>
     bookshelf.trash(Ids.parse(value), (file) => shell.trashItem(file)),
   )

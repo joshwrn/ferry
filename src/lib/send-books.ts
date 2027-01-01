@@ -34,15 +34,26 @@ const SEND_KEY = ["send"]
 export const useIsSending = (): boolean =>
   useIsMutating({ mutationKey: SEND_KEY }) > 0
 
-/** Sends books in one of the ways that main has. */
-export const useSendBooks = (): UseMutationResult<
-  void,
-  Error,
-  () => Promise<SendResult>
-> =>
+// Main cannot stop what it has not heard of yet, which is the case while the details are being saved.
+let sending = new AbortController()
+
+/** Sends no more books after the one that is on its way. */
+export const stopSending = (): Promise<void> => {
+  sending.abort()
+  sending = new AbortController()
+  return window.api.stopSending()
+}
+
+/** Sends books in one of the ways that main has, once the open details are saved. Their panel says why
+ * when they cannot be, and then nothing is sent. */
+export const useSendBooks = (
+  saveDetails: () => Promise<boolean>,
+): UseMutationResult<void, Error, () => Promise<SendResult>> =>
   useMutation({
     mutationKey: SEND_KEY,
     mutationFn: async (send) => {
+      const { signal } = sending
+      if (!(await saveDetails()) || signal.aborted) return
       const message = describeSend(await send())
       if (message) toast.add({ type: "warning", ...message })
     },
