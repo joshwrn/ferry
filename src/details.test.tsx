@@ -88,7 +88,6 @@ const openDetails = async (name = "Dune", shelf?: Shelf) => {
 
 beforeEach(() => {
   localStorage.clear()
-  localStorage.setItem("more", "open")
 })
 
 describe("The panel", () => {
@@ -144,6 +143,26 @@ describe("The panel", () => {
     }
     const isCut = (): boolean => field("Description").style.maxHeight !== ""
 
+    it("is measured again when the panel gets another width", async () => {
+      const resized: (() => void)[] = []
+      vi.stubGlobal(
+        "ResizeObserver",
+        class extends ResizeObserver {
+          public constructor(callback: ResizeObserverCallback) {
+            super(callback)
+            resized.push(() => callback([], this))
+          }
+        },
+      )
+      layOut(600)
+      await openDetails()
+      expect(isCut()).toBe(true)
+      layOut(20)
+      act(() => resized.forEach((callback) => callback()))
+      expect(isCut()).toBe(false)
+      vi.unstubAllGlobals()
+    })
+
     it("shows the start of it, and the rest when asked", async () => {
       layOut(600)
       const { user } = await openDetails()
@@ -190,6 +209,46 @@ describe("The panel", () => {
       expect(isCut()).toBe(false)
       expect(button("Read more")).toBeNull()
     })
+  })
+
+  it("is as wide as the user makes it, also the next time", async () => {
+    const { user } = await openDetails()
+    const edge = (): HTMLElement =>
+      screen.getByRole("separator", { name: "Width of the details" })
+    const width = (): string | null => edge().getAttribute("aria-valuenow")
+    act(() => edge().focus())
+    await user.keyboard("{ArrowLeft}{ArrowLeft}")
+    expect(width()).toBe("360")
+    expect(panel().style.width).toContain("360px")
+
+    await user.keyboard("{Meta>}i{/Meta}")
+    await user.keyboard("{Meta>}i{/Meta}")
+    expect(width()).toBe("360")
+    act(() => edge().focus())
+    await user.keyboard("{ArrowRight>20/}")
+    expect(width()).toBe("280")
+    await user.dblClick(edge())
+    expect(width()).toBe("320")
+  })
+
+  it("follows the pointer that drags its edge, as far as it may go", async () => {
+    await openDetails()
+    const edge = screen.getByRole("separator", { name: "Width of the details" })
+    const dragTo = (clientX: number): string | null => {
+      fireEvent.pointerMove(edge, { clientX })
+      return edge.getAttribute("aria-valuenow")
+    }
+    expect(dragTo(500)).toBe("320")
+
+    // jsdom has no pointer to hold on to.
+    vi.spyOn(Element.prototype, "setPointerCapture").mockReturnValue()
+    vi.spyOn(Element.prototype, "hasPointerCapture").mockReturnValue(true)
+    fireEvent.pointerDown(edge, { button: 0, clientX: 700 })
+    expect(dragTo(699)).toBe("321")
+    expect(dragTo(520)).toBe("500")
+    expect(dragTo(0)).toBe("640")
+    expect(dragTo(window.innerWidth)).toBe("280")
+    vi.restoreAllMocks()
   })
 
   it("follows the selection, and counts several books", async () => {

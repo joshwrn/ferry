@@ -14,9 +14,7 @@ import type { Editor } from "@/lib/editor"
 import { SHORTCUTS, shortcutPressed } from "@/lib/shortcuts"
 import { BookCover } from "@/components/book-cover"
 import { CoverField } from "@/components/details/cover-field"
-import { DescriptionField } from "@/components/details/description-field"
-import { MORE_NAMES, MoreFields } from "@/components/details/more-fields"
-import { TextField } from "@/components/details/text-field"
+import { DetailFields } from "@/components/details/detail-fields"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
 import { Kbd } from "@/components/ui/kbd"
@@ -50,7 +48,7 @@ export const DetailsForm = ({
   const element = useRef<HTMLFormElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const { control } = form
-  const { errors, isDirty, dirtyFields } = form.formState
+  const { errors, isDirty } = form.formState
   const cover = useWatch({ control, name: "cover" })
 
   const { coverType } = book
@@ -99,7 +97,6 @@ export const DetailsForm = ({
     }
   }
 
-  const field = { control, isReadOnly }
   return (
     <Form {...form}>
       <form
@@ -118,7 +115,7 @@ export const DetailsForm = ({
           ref={scroller}
           // The gutter is for scrollbars that are always there. One that comes as the description opens would
           // wrap its text anew.
-          className="flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-5 pt-3 pb-6"
+          className="fade-top flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-6"
         >
           {coverType && !isReadOnly ? (
             <CoverField
@@ -137,33 +134,7 @@ export const DetailsForm = ({
               {note}
             </p>
           )}
-          <TextField {...field} name="title" label="Title" />
-          <TextField
-            {...field}
-            name="authors"
-            label="Authors"
-            placeholder="Terry Pratchett & Neil Gaiman"
-          />
-          <div className="flex gap-3">
-            <TextField
-              {...field}
-              name="series"
-              label="Series"
-              className="min-w-0 flex-1"
-            />
-            <TextField
-              {...field}
-              name="seriesNumber"
-              label="Number"
-              className="w-18"
-            />
-          </div>
-          <DescriptionField {...field} />
-          <MoreFields
-            {...field}
-            book={book}
-            mustShow={MORE_NAMES.some((name) => dirtyFields[name])}
-          />
+          <DetailFields book={book} control={control} isReadOnly={isReadOnly} />
         </div>
         {isDirty && (
           <div className="flex animate-in flex-col gap-2 border-t border-border/60 px-5 py-3 fade-in slide-in-from-bottom-2">

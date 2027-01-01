@@ -147,7 +147,8 @@ const ShelfToolbar = ({
 )
 
 /** The top of the window, which also drags it. The left padding clears the traffic lights
- * (`trafficLightPosition` in `electron/main.ts`). */
+ * (`trafficLightPosition` in `electron/main.ts`). Together with the 8px over the page below it, there is as much
+ * room under the search field as above it. */
 export const Toolbar = ({
   tools,
   onOpenSettings,
@@ -156,7 +157,7 @@ export const Toolbar = ({
   tools: ShelfTools | null
   onOpenSettings: () => void
 }): ReactElement => (
-  <header className="drag-region flex h-12 shrink-0 items-center gap-1 pr-4 pl-24">
+  <header className="drag-region flex h-12 shrink-0 items-center gap-1 pt-3 pr-4 pb-1 pl-24">
     {tools ? <ShelfToolbar {...tools} /> : <span className="flex-1" />}
     <div className="no-drag">
       <ToolbarButton

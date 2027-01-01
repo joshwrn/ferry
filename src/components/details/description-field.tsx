@@ -40,12 +40,19 @@ const QuietTextarea = ({
   useLayoutEffect(() => {
     const field = element.current
     if (!field) return
-    // `scrollHeight` includes what `maxHeight` hides, so a cut text is measured whole.
-    const isNowLong = field.scrollHeight > MAX_UNCUT_HEIGHT
-    setIsLong(isNowLong)
-    // The button goes, and would take the keyboard along.
-    if (!isNowLong && document.activeElement === toggle.current)
-      field.form?.focus()
+    const measure = (): void => {
+      // `scrollHeight` includes what `maxHeight` hides, so a cut text is measured whole.
+      const isNowLong = field.scrollHeight > MAX_UNCUT_HEIGHT
+      setIsLong(isNowLong)
+      // The button goes, and would take the keyboard along.
+      if (!isNowLong && document.activeElement === toggle.current)
+        field.form?.focus()
+    }
+    measure()
+    // The user can make the panel wider, and the text then wraps anew.
+    const observer = new ResizeObserver(measure)
+    observer.observe(field)
+    return () => observer.disconnect()
   }, [props.value])
 
   const showLess = (): void => {

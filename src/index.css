@@ -202,7 +202,29 @@
   }
 }
 
+/* How far the fade of `fade-top` reaches. Without the type given here the browser could not
+ * animate it, and the fade would jump in halfway. */
+@property --fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @layer utilities {
+  @keyframes fade-top {
+    to {
+      --fade: 0.75rem;
+    }
+  }
+
+  /* What scrolls fades out at the top. At rest nothing is hidden there, and nothing fades. */
+  .fade-top {
+    mask-image: linear-gradient(to bottom, transparent, black var(--fade));
+    animation: fade-top linear both;
+    animation-timeline: scroll(self);
+    animation-range: 0 0.75rem;
+  }
+
   @keyframes materialize {
     from {
       opacity: 0;
