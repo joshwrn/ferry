@@ -100,6 +100,7 @@ export const installFakeApi = (
     chooseBooks: vi.fn(async () => null),
     addDropped: vi.fn(async () => NOTHING_ADDED),
     updateBook: vi.fn(async () => {}),
+    downloadPicture: vi.fn(async () => new Uint8Array([7])),
     lookUp: vi.fn(async () => null),
     fillIn: vi.fn(async () => ({
       filledIn: 0,
@@ -108,6 +109,7 @@ export const installFakeApi = (
       isCutOff: false,
     })),
     trashBooks: vi.fn(async () => {}),
+    openBook: vi.fn(async () => {}),
     showInFinder: vi.fn(async () => {}),
     sync: vi.fn(async () => NOTHING_SENT),
     sendToKindle: vi.fn(async () => NOTHING_SENT),

@@ -22,9 +22,10 @@
    before it takes the place of the old one (`docs/adr/0003-the-app-writes-epubs-itself.md`).
 8. **What the user typed is kept until it is in the book, or until they drop it.** A save that fails gives
    it back, also when the user has gone to another book or the Library is away (`src/lib/editor.ts`).
-9. **The internet is used only when the user looks up or fills in details.** calibre's command does it, and
-   gets the title (or the file name of a book without one), the authors and the ISBN, and nothing else
-   (`electron/calibre.ts`).
+9. **The internet is used only when the user asks for something from it.** To look up or fill in details,
+   calibre's command gets the title (or the file name of a book without one), the authors and the ISBN, and
+   nothing else (`electron/calibre.ts`). For a picture that the user drops from a website, main
+   asks for the addresses that came with it, without cookies (`electron/picture.ts`).
 10. **KOReader's files are read and not written, but for its cache of covers**, which loses the rows of the
     books that were sent. Nothing that KOReader wrote is ever run
     (`docs/adr/0004-reading-comes-from-koreaders-files.md`).

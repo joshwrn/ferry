@@ -6,13 +6,13 @@ For example, if we need to create new component, think about the context of wher
 
 ## Nested corner radii
 
-When one rounded element sits inside another — a button in the corner of a field, a field
+When one rounded element sits inside another — a picture in a card, a field
 inside a panel — their corners must be **concentric** so the gap between them stays even all
 the way round the curve. The rule:
 
 > **inner radius = outer radius − gap** (equivalently, **outer = inner + padding**)
 
-So a send button with an 8px radius, inset 10px from a field's edge, needs the field at 18px
+So a picture with an 8px radius, inset 10px from the edge of a card, needs the card at 18px
 (`8 + 10`). Pick the numbers that make it true — usually adjust the outer radius or the inset,
 whichever moves — and prefer the radius tokens (`--radius-*`, `rounded-lg/xl/…`). A pill inside
 a pill (`rounded-full` both) satisfies it for free at any inset.
@@ -31,19 +31,27 @@ It is an Electron rule, not a CSS standard — a browser ignores it, so it belon
 and nowhere else. It changes shape only, so the concentric rule above is
 unaffected. Three things were checked in a window rather than assumed to follow the curve: the
 fill, the border, and the clip of an `overflow-hidden` child. Electron's documentation adds the
-outline and the shadow, which is what "Edges" below draws with. `rounded-full` is left alone —
-smoothing backs off when the element is too small for the value it is given — so pills stay
-capsules and circles stay circles.
+outline and the shadow, which is what "Edges" below draws with. `rounded-full` is the one
+exception, and `index.css` turns the smoothing off for it: on a wide pill the curve pinches the ends.
 
 The **window's own** corners are not this. macOS draws the frame of a standard window and picks its
 radius.
+
+## Buttons and fields
+
+- **The main button is the blue of macOS** (`--primary`), the same in light and dark. It is a little darker
+  than Apple's, so that white text holds 4.5:1 on it. The same blue marks what is on: a switch, a checkbox.
+  The toolbar, a page, a panel and a dialog each have one blue button at most.
+- **A button is a pill** (`rounded-full`), and so is the search field. The fields of a form keep
+  `rounded-lg`, because a pill does not suit a field with several lines.
+- **Both are flat.** A button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
 
 ## Edges
 
 A surface is closed by **light, not a drawn line**. `shadow-edge` (defined as `--shadow-edge`
 in `index.css`) is the one edge treatment. Reach for it wherever an element would otherwise carry
-`border border-border` on a filled background: cards, rows, inputs, filled buttons, select triggers,
-the cover of a book.
+`border border-border` on a filled background: cards, rows, the cover of a book. Buttons and fields are
+flat, and do not use it.
 
 **It flips per theme** (`--edge` in `:root` and `.dark`), because the same trick does not work in
 both. On dark the edge is drawn *into* the surface with light: a white rim and a white inset ring. On
@@ -52,17 +60,15 @@ the element, plus a faint white top highlight.
 
 - **The highlight needs a fill.** It is white at a low alpha, so it does its work over `bg-muted/30` and
   friends. On a surface with no fill, add a fill rather than putting the border back.
-- **A card-sized surface may still want a ring with it.** Pair it with `ring-1 ring-foreground/5`. On
-  light the filled `button` variants use this ring *instead of* the edge.
+- **A card-sized surface may still want a ring with it.** Pair it with `ring-1 ring-foreground/5`.
 - **It takes up no room.** A border was 1px of layout on each side; a shadow is none.
 
 The rule is about *closing a surface*, so a **divider** inside one is still a drawn line:
 `divide-border/60` between the rows of a card, and `border-border/60` above the status bar. An
 **absence**, such as the dashed circle of a book that is not on the Kindle, has no surface to light.
 
-Controls keep a `border border-transparent` where focus paints it (`focus-visible:border-ring`
-on buttons, inputs and the select trigger): the border is a reserved lane, invisible until
-focus, so nothing shifts when it arrives.
+A button keeps a `border border-transparent` where focus paints it (`focus-visible:border-ring`): the
+border is a reserved lane, invisible until focus, so nothing shifts when it arrives.
 
 ## Settings
 
@@ -116,8 +122,7 @@ contradicts the theme the user picked, and it is not special enough to earn that
 
 Two tokens, and the difference between them is what the line is *for*. `--border` divides two
 surfaces; `--input` only marks where to type, on the same plane as the text around it, so it is
-the fainter of the two in both themes. `textarea.tsx` takes `--input` for its edge, and the one-line
-fields are closed by `shadow-edge`. Anything that is a filled shape the eye has to *find* — the checkbox's 16px box, the switch's off track — takes
+the fainter of the two in both themes. It is the edge of every field and of the select trigger. Anything that is a filled shape the eye has to *find* — the checkbox's 16px box, the switch's off track — takes
 `--border` instead, because at that size the element is all edge and a field's faint line
 disappears. `--input` is also the fill behind a disabled field (`bg-input/50`), which follows it
 lighter.

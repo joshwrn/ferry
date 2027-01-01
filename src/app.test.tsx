@@ -192,6 +192,12 @@ describe("The selection", () => {
       await screen.findByRole("menuitem", { name: "Show in Finder" }),
     )
     expect(api.showInFinder).toHaveBeenCalledWith(2)
+
+    fireEvent.contextMenu(book("Dune"))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Open in default app" }),
+    )
+    await waitFor(() => expect(api.openBook).toHaveBeenCalledExactlyOnceWith(3))
   })
 })
 

@@ -34,11 +34,15 @@ export type Requests = {
   addDropped: (files: File[]) => Promise<AddResult>
   /** Writes an edit into the book itself. */
   updateBook: (id: number, edit: Edit) => Promise<void>
+  /** Gets a picture that the user dropped from a website. */
+  downloadPicture: (address: string) => Promise<Uint8Array>
   /** Searches for a book on the internet. Null when there is none like it. */
   lookUp: (id: number) => Promise<FoundDetails | null>
   /** Searches for books one after another, and adds what they do not have. */
   fillIn: (ids: number[]) => Promise<FillInResult>
   trashBooks: (ids: number[]) => Promise<void>
+  /** Opens a book in the app that macOS has for EPUBs. */
+  openBook: (id: number) => Promise<void>
   showInFinder: (id: number) => Promise<void>
 
   /** Sends every book that the Kindle does not have, or has in an older form. */
@@ -78,9 +82,11 @@ export const CHANNELS = {
   chooseBooks: "books:choose",
   addDropped: "books:add-dropped",
   updateBook: "books:update",
+  downloadPicture: "picture:download",
   lookUp: "books:look-up",
   fillIn: "books:fill-in",
   trashBooks: "books:trash",
+  openBook: "books:open",
   showInFinder: "books:show-in-finder",
   sync: "kindle:sync",
   sendToKindle: "kindle:send",

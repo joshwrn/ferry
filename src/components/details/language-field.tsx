@@ -70,7 +70,10 @@ export const LanguageField = ({
                   <SelectValue />
                 </SelectTrigger>
               </FormControl>
-              <SelectContent alignItemWithTrigger={false} className="max-h-80">
+              <SelectContent
+                alignItemWithTrigger={false}
+                className="max-h-[min(20rem,var(--available-height))]"
+              >
                 {items.map(({ value, label }) => (
                   <SelectItem key={value} value={value}>
                     {label}
