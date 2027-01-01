@@ -2,7 +2,7 @@
   "name": "ferry",
   "productName": "Ferry",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Ferry, as a desktop app",
   "main": "dist-electron/main.js",
   "scripts": {
