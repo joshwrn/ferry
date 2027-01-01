@@ -1,7 +1,7 @@
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { app, BrowserWindow, Menu, nativeTheme, screen } from "electron"
+import { app, BrowserWindow, dialog, Menu, nativeTheme, screen } from "electron"
 
 import { Bookshelf } from "./bookshelf.ts"
 import { declareCoverScheme, serveCovers } from "./cover-protocol.ts"
@@ -82,6 +82,19 @@ const createWindow = (settings: SettingsStore): void => {
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }))
   window.webContents.on("will-navigate", (event) => {
     if (!isOwnPage(event.url)) event.preventDefault()
+  })
+
+  // The page holds back the close while an edit is not saved (`src/lib/editor.ts`).
+  window.webContents.on("will-prevent-unload", (event) => {
+    const choice = dialog.showMessageBoxSync(window, {
+      type: "warning",
+      message: "Close without saving your changes?",
+      detail: "What you changed will be lost.",
+      buttons: ["Keep Editing", "Discard Changes"],
+      defaultId: 0,
+      cancelId: 0,
+    })
+    if (choice === 1) event.preventDefault()
   })
 
   void window.loadURL(PAGE_URL.href)

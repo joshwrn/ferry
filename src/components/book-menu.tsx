@@ -1,15 +1,6 @@
-import type { ReactElement, ReactNode } from "react"
-import {
-  FolderSearchIcon,
-  LibraryBigIcon,
-  ReplaceIcon,
-  SendIcon,
-  Trash2Icon,
-  type LucideIcon,
-} from "lucide-react"
-import type { Book } from "@shared/domain"
+import { Fragment, type ReactElement, type ReactNode } from "react"
 
-import type { BookAction, BookActions } from "@/lib/book-actions"
+import type { BookCommand } from "@/lib/book-commands"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,83 +10,33 @@ import {
 } from "@/components/ui/context-menu"
 import { Kbd } from "@/components/ui/kbd"
 
-const Item = ({
-  icon: Icon,
-  action,
-  variant,
-  keys,
-  children,
-}: {
-  icon: LucideIcon
-  action: BookAction | null
-  variant?: "destructive"
-  keys?: string
-  children: string
-}): ReactElement => (
-  <ContextMenuItem
-    variant={variant}
-    disabled={action === null}
-    onClick={() => action?.()}
-  >
-    <Icon />
-    {children}
-    {keys && <Kbd keys={keys} className="ml-auto" />}
-  </ContextMenuItem>
-)
-
-/** The right-click menu of the selected books. What cannot be done now is there and off. What makes no
- * sense for these books is not there. */
+/** The right-click menu of the selected books. */
 export const BookMenu = ({
-  books,
-  actions,
+  commands,
   children,
 }: {
-  books: Book[]
-  actions: BookActions
+  commands: BookCommand[]
   children: ReactNode
-}): ReactElement => {
-  const has = (isWanted: (state: Book["state"]) => boolean): boolean =>
-    books.some(({ state }) => isWanted(state))
-  const isInLibrary = has((state) => state !== "onlyOnKindle")
-
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger className="flex min-h-0 flex-1 flex-col">
-        {children}
-      </ContextMenuTrigger>
-      <ContextMenuContent>
-        {isInLibrary && (
-          <Item icon={SendIcon} action={actions.send}>
-            Send to Kindle
-          </Item>
-        )}
-        {has((state) => state === "otherEdition") && (
-          <Item icon={ReplaceIcon} action={actions.replace}>
-            Replace the Kindle’s copy…
-          </Item>
-        )}
-        {has((state) => state === "onlyOnKindle") && (
-          <Item icon={LibraryBigIcon} action={actions.addToLibrary}>
-            Add to Library
-          </Item>
-        )}
-        <Item icon={FolderSearchIcon} action={actions.showInFinder}>
-          Show in Finder
-        </Item>
-        {isInLibrary && (
-          <>
-            <ContextMenuSeparator />
-            <Item
-              icon={Trash2Icon}
-              variant="destructive"
-              action={actions.trash}
-              keys="Mod-Backspace"
-            >
-              Move to Trash…
-            </Item>
-          </>
-        )}
-      </ContextMenuContent>
-    </ContextMenu>
-  )
-}
+}): ReactElement => (
+  <ContextMenu>
+    <ContextMenuTrigger className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {children}
+    </ContextMenuTrigger>
+    <ContextMenuContent>
+      {commands.map(({ icon: Icon, label, run, keys, isDestructive }) => (
+        <Fragment key={label}>
+          {isDestructive && <ContextMenuSeparator />}
+          <ContextMenuItem
+            variant={isDestructive ? "destructive" : "default"}
+            disabled={run === null}
+            onClick={() => run?.()}
+          >
+            <Icon />
+            {label}
+            {keys && <Kbd keys={keys} className="ml-auto" />}
+          </ContextMenuItem>
+        </Fragment>
+      ))}
+    </ContextMenuContent>
+  </ContextMenu>
+)

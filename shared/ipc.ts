@@ -1,6 +1,7 @@
 import type {
   Activity,
   AddResult,
+  Edit,
   FolderOffer,
   SendResult,
   Setup,
@@ -28,6 +29,8 @@ export type Requests = {
   /** Asks the user for books. Null when the user picks none. */
   chooseBooks: () => Promise<AddResult | null>
   addDropped: (files: File[]) => Promise<AddResult>
+  /** Writes an edit into the book itself. */
+  updateBook: (id: number, edit: Edit) => Promise<void>
   trashBooks: (ids: number[]) => Promise<void>
   showInFinder: (id: number) => Promise<void>
 
@@ -66,6 +69,7 @@ export const CHANNELS = {
   addFromCalibre: "books:add-from-calibre",
   chooseBooks: "books:choose",
   addDropped: "books:add-dropped",
+  updateBook: "books:update",
   trashBooks: "books:trash",
   showInFinder: "books:show-in-finder",
   sync: "kindle:sync",

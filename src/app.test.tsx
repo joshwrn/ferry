@@ -1,20 +1,10 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it } from "vitest"
 import type { BookState, KindleStatus, Shelf } from "@shared/domain"
 
 import { formatSeen } from "@/lib/format-seen"
-import { App } from "@/app"
-import { Toaster } from "@/components/ui/toast"
-import { installFakeApi, makeBook, makeShelf } from "@/test/fake-api"
+import { makeBook, makeShelf } from "@/test/fake-api"
+import { book, openApp, selected, titles } from "@/test/open-app"
 
 const SHELF = makeShelf({
   books: [
@@ -28,38 +18,7 @@ const SHELF = makeShelf({
   ],
 })
 
-const open = async (shelf = SHELF) => {
-  const main = installFakeApi(shelf)
-  const user = userEvent.setup()
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <Toaster>
-        <App />
-      </Toaster>
-    </QueryClientProvider>,
-  )
-  await waitFor(() => expect(pageContent()).not.toBeNull())
-  return { ...main, user }
-}
-
-/** What the page shows once main has answered: the books, or the heading of a page without them. */
-const pageContent = (): HTMLElement | null =>
-  screen.queryAllByRole("option")[0] ??
-  screen.queryByRole("heading", { level: 1 })
-
-const titles = (): string[] =>
-  screen
-    .queryAllByRole("option")
-    .map((option) => option.getAttribute("aria-label")?.split(",")[0] ?? "")
-
-const book = (name: string): HTMLElement =>
-  screen.getByRole("option", { name: new RegExp(`^${name}`) })
-
-const selected = (): string[] =>
-  screen
-    // An open menu hides the page from a screen reader.
-    .queryAllByRole("option", { selected: true, hidden: true })
-    .map((option) => option.getAttribute("aria-label")?.split(",")[0] ?? "")
+const open = (shelf = SHELF) => openApp(shelf)
 
 const drop = (types: string[], files: File[]): void => {
   const dataTransfer = { types, files, dropEffect: "none" }

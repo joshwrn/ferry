@@ -25,6 +25,9 @@ goes to `Author/Title/Title - Author.epub`. Calibre's own library is only read.
 Connect a Kindle with KOReader, and the app offers the folder that KOReader opens on. **Sync** sends every
 book that is missing there or has changed. It never deletes one.
 
+Double-click a book to edit its details and its cover. They are saved in the EPUB itself, and the next Sync
+sends them to the Kindle.
+
 - `electron/`: the main process, which does all the work
 - `shared/`: the types and channels that both sides use
 - `src/`: the React app

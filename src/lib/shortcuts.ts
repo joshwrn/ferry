@@ -2,13 +2,8 @@ import { useEffect } from "react"
 
 import { useLiveRef } from "@/lib/use-live-ref"
 
-/** Where a shortcut works. `outsideField` leaves its key to a field that holds the focus. `field` is
- * for a key that only a field answers, so it has no handler here. */
-type ShortcutPlace = "anywhere" | "outsideField" | "field"
-
 type Shortcut = {
   label: string
-  place: ShortcutPlace
   /** `Mod` is ⌘, and every shortcut has it. */
   keys: string
 }
@@ -18,26 +13,20 @@ type Shortcut = {
  * Enter, Escape and ⌘V are not here. As app-wide shortcuts they would cancel the click of a focused
  * button and a paste into a field, so the grid and the form answer them. */
 const DECLARED = {
-  search: { label: "Search", place: "anywhere", keys: "Mod-f" },
-  addBooks: { label: "Add books", place: "anywhere", keys: "Mod-o" },
-  showGrid: { label: "Show as covers", place: "anywhere", keys: "Mod-1" },
-  showList: { label: "Show as a list", place: "anywhere", keys: "Mod-2" },
-  editDetails: {
-    label: "Edit details",
-    place: "outsideField",
-    keys: "Mod-i",
-  },
-  sync: { label: "Sync", place: "anywhere", keys: "Shift-Mod-s" },
-  openSettings: { label: "Settings", place: "anywhere", keys: "Mod-," },
-  save: { label: "Save", place: "field", keys: "Mod-Enter" },
+  search: { label: "Search", keys: "Mod-f" },
+  addBooks: { label: "Add books", keys: "Mod-o" },
+  showGrid: { label: "Show as covers", keys: "Mod-1" },
+  showList: { label: "Show as a list", keys: "Mod-2" },
+  editDetails: { label: "Edit details", keys: "Mod-i" },
+  sync: { label: "Sync", keys: "Shift-Mod-s" },
+  openSettings: { label: "Settings", keys: "Mod-," },
+  // Only the fields answer this one, so it has no handler here.
+  save: { label: "Save", keys: "Mod-Enter" },
 } satisfies Record<string, Shortcut>
 
 export type ShortcutId = keyof typeof DECLARED
 
 export const SHORTCUTS: Record<ShortcutId, Shortcut> = DECLARED
-
-const FIELD =
-  'input, textarea, [contenteditable="true"], [role="textbox"], [role="combobox"]'
 
 const SYMBOLS: Record<string, string> = {
   Mod: "⌘",
@@ -68,14 +57,9 @@ export const shortcutPressed = (event: KeyboardEvent): Shortcut | undefined =>
 
 const handlers = new Map<ShortcutId, () => void>()
 
-const isInField = (event: KeyboardEvent): boolean =>
-  event.target instanceof Element && event.target.closest(FIELD) !== null
-
 const runPressed = (event: KeyboardEvent): void => {
   for (const [id, run] of handlers) {
-    const { place, keys } = SHORTCUTS[id]
-    if (!isPressed(event, keys)) continue
-    if (place === "outsideField" && isInField(event)) return
+    if (!isPressed(event, SHORTCUTS[id].keys)) continue
     event.preventDefault()
     // A dialog waits for an answer, and a shortcut would change the page behind it. A held key would
     // run the shortcut many times a second.

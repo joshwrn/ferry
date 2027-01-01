@@ -21,6 +21,21 @@ export type Details = {
   isbn: string | null
 }
 
+/** The details that the user can change. Fonts inside a book can be tied to its identifiers, so the ISBN
+ * is only shown. */
+export type EditableDetails = Omit<Details, "isbn">
+
+/** The pictures that the app can put in a book as its cover. */
+export const COVER_TYPES = ["image/jpeg", "image/png", "image/webp"] as const
+
+export type CoverType = (typeof COVER_TYPES)[number]
+
+/** What an edit changes. What is not in it stays as it is. */
+export type Edit = {
+  details: Partial<EditableDetails>
+  cover: Uint8Array | null
+}
+
 /** How a book on the Mac and its copy on the Kindle compare.
  * - `unknown`: no Kindle was seen yet.
  * - `changed`: the Kindle has the same text under older details or another cover.
@@ -46,6 +61,8 @@ export type Book = {
   details: Details
   /** Names the cover in a `cover://` address. Null when the book has no cover. */
   coverKey: string | null
+  /** The type that a new cover must have, or null for a kind that the app cannot replace. */
+  coverType: CoverType | null
   /** When the book came into the Library, in milliseconds. */
   addedAt: number
   /** Why the EPUB cannot be read. */

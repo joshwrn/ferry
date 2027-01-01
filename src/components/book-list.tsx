@@ -8,7 +8,7 @@ import {
 } from "react"
 import type { Book } from "@shared/domain"
 
-import type { BookActions } from "@/lib/book-actions"
+import type { BookCommand } from "@/lib/book-commands"
 import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
 import { cn } from "@/lib/utils"
@@ -35,6 +35,7 @@ const GridBook = ({
   <>
     <BookCover
       book={book}
+      hasMarks
       className={cn(
         "outline-offset-3",
         isSelected && "outline-2 outline-foreground/70",
@@ -111,6 +112,7 @@ const BookOption = ({
   isTabStop,
   arrival,
   onPress,
+  onOpen,
   onSettled,
 }: {
   book: Book
@@ -120,6 +122,7 @@ const BookOption = ({
   /** Its place among the books that have just come in, or null for one that was here. */
   arrival: number | null
   onPress: (event: MouseEvent) => void
+  onOpen: () => void
   onSettled: () => void
 }): ReactElement => {
   const isNew = arrival !== null
@@ -142,6 +145,7 @@ const BookOption = ({
       tabIndex={isTabStop ? 0 : -1}
       data-book={book.id}
       onClick={onPress}
+      onDoubleClick={onOpen}
       onAnimationEnd={isNew ? onSettled : undefined}
       style={isNew ? arrivalStyle(arrival) : undefined}
       className={cn(
@@ -170,7 +174,10 @@ export const BookList = ({
   selection,
   freshIds,
   onSettled,
-  actions,
+  commands,
+  isBesidePanel,
+  onOpen,
+  onTrash,
 }: {
   books: Book[]
   view: View
@@ -180,7 +187,12 @@ export const BookList = ({
   /** The books that have just come in, which arrive with a movement. */
   freshIds: ReadonlySet<number>
   onSettled: (id: number) => void
-  actions: BookActions
+  commands: BookCommand[]
+  /** The panel with the details is open, so there are fewer books in a row. */
+  isBesidePanel: boolean
+  /** Opens the details of the selected book. */
+  onOpen: () => void
+  onTrash: (() => void) | null
 }): ReactElement => {
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -200,12 +212,23 @@ export const BookList = ({
     void book?.scrollIntoView({ block: "nearest" })
   }
 
+  // An edit in the panel can give the selected book another place.
+  const place = isBesidePanel
+    ? books.findIndex(({ id }) => id === selection.current)
+    : null
+  const lastCurrent = useRef(selection.current)
+  useLayoutEffect(() => {
+    // Not for a book that was selected just now. The first click of a double click would move the books,
+    // and the second would hit another one.
+    if (lastCurrent.current === selection.current)
+      scrollToBook(selection.current)
+    lastCurrent.current = selection.current
+  }, [selection.current, view, isBesidePanel, place])
+
+  // After the one above, which a search would otherwise start.
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0
   }, [arrangement])
-
-  // A cover and a row have different heights, so the other view would show other books.
-  useLayoutEffect(() => scrollToBook(selection.current), [view])
 
   // A new book lands where the order puts it, which can be far from what is on the screen.
   useEffect(() => {
@@ -213,7 +236,7 @@ export const BookList = ({
   }, [hasNew])
 
   return (
-    <BookMenu books={selection.books} actions={actions}>
+    <BookMenu commands={commands}>
       <div
         ref={scroller}
         className="@container min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-6 pt-2 pb-8"
@@ -236,7 +259,7 @@ export const BookList = ({
           aria-label="Books"
           aria-multiselectable="true"
           onKeyDown={(event) =>
-            pressShelfKey(event, books, selection, actions.trash)
+            pressShelfKey(event, books, selection, { onOpen, onTrash })
           }
           className={cn(
             "grid",
@@ -254,6 +277,7 @@ export const BookList = ({
               isTabStop={book.id === tabStop}
               arrival={arrivals.get(book.id) ?? null}
               onPress={(event) => selection.press(book.id, event)}
+              onOpen={onOpen}
               onSettled={() => onSettled(book.id)}
             />
           ))}

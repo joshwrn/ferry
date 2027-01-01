@@ -17,12 +17,12 @@ const stepOf = (key: string, columns: number): number | null => {
   return steps[key] ?? null
 }
 
-/** The keys of the grid and of the list: the arrows, ⌘A, Escape and ⌘⌫. */
+/** The keys of the grid and of the list: the arrows, Enter, ⌘A, Escape and ⌘⌫. */
 export const pressShelfKey = (
   event: KeyboardEvent<HTMLElement>,
   books: Book[],
   selection: Selection,
-  trash: (() => void) | null,
+  { onOpen, onTrash }: { onOpen: () => void; onTrash: (() => void) | null },
 ): void => {
   if (event.defaultPrevented) return
   const list = event.currentTarget
@@ -40,6 +40,11 @@ export const pressShelfKey = (
     if (!next) return
     selection.press(next.id, event)
     list.querySelector<HTMLElement>(`[data-book="${next.id}"]`)?.focus()
+  } else if (event.key === "Enter" && !event.metaKey) {
+    event.preventDefault()
+    if (selection.current !== null && selection.books.length === 0)
+      selection.select(selection.current)
+    onOpen()
   } else if (event.key === "a" && event.metaKey) {
     event.preventDefault()
     selection.selectAll()
@@ -48,6 +53,6 @@ export const pressShelfKey = (
     selection.clear()
   } else if (event.key === "Backspace" && event.metaKey) {
     event.preventDefault()
-    trash?.()
+    onTrash?.()
   }
 }

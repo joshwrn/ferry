@@ -9,10 +9,12 @@ import {
 } from "./package-document.ts"
 import {
   tidyAuthors,
+  tidyLanguage,
   tidyLine,
   tidyLines,
   tidySeries,
   tidyTags,
+  tidyYear,
 } from "./tidy.ts"
 
 /** An `opf:` attribute. EPUB 2 uses them, and some books never declare the prefix. */
@@ -49,17 +51,34 @@ export const authorElements = (book: PackageDocument): Element[] => {
   return authors.length > 0 ? authors : creators
 }
 
-/** The date of publication, else one that does not say what it is of. The date of the file says so. */
-export const dateElement = (book: PackageDocument): Element | null => {
+/** Of the book, and not of the file. A date that does not say what it is of counts as well. */
+export const isPublicationDate = (element: Element): boolean =>
+  ["publication", null].includes(opfAttribute(element, "event"))
+
+/** The date of publication, else one that does not say what it is of. */
+const dateElement = (book: PackageDocument): Element | null => {
   const dates = book.statements("date")
   const dateOf = (event: string | null): Element | undefined =>
     dates.find((element) => opfAttribute(element, "event") === event)
   return dateOf("publication") ?? dateOf(null) ?? null
 }
 
+/** What names the series of a book: calibre's way, and the way of EPUB 3. */
+export const seriesElements = ({
+  metas,
+}: PackageDocument): { calibre: Element[]; collections: Element[] } => ({
+  calibre: metas.filter((meta) =>
+    attribute(meta, "name")?.startsWith("calibre:series"),
+  ),
+  collections: metas.filter(
+    (meta) => attribute(meta, "property") === "belongs-to-collection",
+  ),
+})
+
 const readSeries = (book: PackageDocument): Series | null => {
+  const { calibre, collections } = seriesElements(book)
   const named = (name: string): string | null => {
-    const meta = book.metas.find(
+    const meta = calibre.find(
       (element) =>
         attribute(element, "name") === name &&
         tidyLine(attribute(element, "content")),
@@ -70,23 +89,14 @@ const readSeries = (book: PackageDocument): Series | null => {
   if (calibreSeries)
     return tidySeries(calibreSeries, named("calibre:series_index"))
 
-  const collection = book.metas.find(
-    (element) =>
-      attribute(element, "property") === "belongs-to-collection" &&
-      tidyLine(element.textContent),
+  const collection = collections.find((element) =>
+    tidyLine(element.textContent),
   )
   if (!collection) return null
   return tidySeries(
     collection.textContent,
     refinedText(book, collection, "group-position"),
   )
-}
-
-/** calibre writes the year 0101 for "no date". */
-const readYear = (book: PackageDocument): string | null => {
-  const date = tidyLine(dateElement(book)?.textContent)
-  const year = /^\d{4}/.exec(date ?? "")?.[0]
-  return year && year !== "0101" ? year : null
 }
 
 const readIsbn = (book: PackageDocument): string | null => {
@@ -110,7 +120,6 @@ export const readDetails = (book: PackageDocument): Details => {
   const texts = (elements: Element[]): string[] =>
     elements.map((element) => element.textContent ?? "")
   const { main, subtitles } = titleElements(book)
-  const language = tidyLine(first("language"))
 
   return {
     // calibre joins the two with a colon as well.
@@ -123,9 +132,8 @@ export const readDetails = (book: PackageDocument): Details => {
     series: readSeries(book),
     description: tidyLines(first("description")),
     publisher: tidyLine(first("publisher")),
-    year: readYear(book),
-    // `und` is the code for "undetermined".
-    language: language === "und" ? null : language,
+    year: tidyYear(dateElement(book)?.textContent),
+    language: tidyLanguage(first("language")),
     tags: tidyTags(texts(book.statements("subject"))),
     isbn: readIsbn(book),
   }

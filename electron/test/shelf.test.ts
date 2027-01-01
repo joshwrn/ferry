@@ -30,6 +30,7 @@ const file = (
       isbn: null,
     },
     hasCover: false,
+    coverType: "image/jpeg",
     textKey,
     contentsKey,
     lock: null,

@@ -9,6 +9,7 @@ export type Selection = {
   current: number | null
   /** As in Finder: a click selects one, ⌘ adds or takes away, and ⇧ selects up to here. */
   press: (id: number, event: Pick<MouseEvent, "metaKey" | "shiftKey">) => void
+  select: (id: number) => void
   /** A right-click works on the selection, and outside it on the one book. */
   pressRight: (id: number) => void
   /** Selects the book after the ones that are about to go, or else the one before them. */
@@ -63,6 +64,7 @@ export const useSelection = (visible: Book[]): Selection => {
       else if (metaKey) toggle(id)
       else selectOne(id)
     },
+    select: selectOne,
     pressRight: (id) => {
       if (!state.ids.has(id)) selectOne(id)
     },
