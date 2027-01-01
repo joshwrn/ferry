@@ -8,8 +8,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        // The rim is on a layer of its own. An inset shadow on the button would start inside its transparent
+        // border, and leave a line of plain blue around the light. The rim goes while the button has the
+        // focus, because the focus paints that border.
         default:
-          "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary),black_12%)]",
+          "relative bg-primary text-primary-foreground after:pointer-events-none after:absolute after:-inset-px after:rounded-full after:shadow-glass hover:bg-[color-mix(in_oklch,var(--primary),black_12%)] focus-visible:after:shadow-none",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-foreground/10 dark:not-focus-visible:border-transparent dark:hover:bg-foreground/15",
         secondary:
