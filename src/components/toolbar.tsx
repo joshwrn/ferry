@@ -32,6 +32,7 @@ const SORT_LABELS: Record<Sort, string> = {
   author: "Author",
   title: "Title",
   added: "Recently added",
+  read: "Recently read",
 }
 
 const ToolbarButton = ({

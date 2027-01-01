@@ -9,6 +9,7 @@ import {
 import type { Book } from "@shared/domain"
 
 import type { BookCommand } from "@/lib/book-commands"
+import { describeReading, progressText } from "@/lib/describe-reading"
 import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
 import { cn } from "@/lib/utils"
@@ -58,7 +59,7 @@ const GridBook = ({
 
 /** The columns of the list. The series and the date give way when the list is narrow. */
 const LIST_COLUMNS =
-  "grid grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_3.25rem] items-center gap-x-4 px-3 @2xl:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_6.5rem_3.25rem]"
+  "grid grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_4.75rem_3.25rem] items-center gap-x-4 px-3 @2xl:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_6.5rem_4.75rem_3.25rem]"
 
 const ListBook = ({ book }: { book: Book }): ReactElement => (
   <>
@@ -79,6 +80,9 @@ const ListBook = ({ book }: { book: Book }): ReactElement => (
     <span className="hidden text-right text-muted-foreground tabular-nums @2xl:block">
       {DATE.format(book.addedAt)}
     </span>
+    <span className="text-right text-muted-foreground tabular-nums">
+      {book.reading && progressText(book.reading)}
+    </span>
     <BookMarks book={book} className="justify-end" />
   </>
 )
@@ -93,6 +97,7 @@ const ListHeader = (): ReactElement => (
     <span>Author</span>
     <span className="hidden @2xl:block">Series</span>
     <span className="hidden text-right @2xl:block">Added</span>
+    <span className="text-right">Read</span>
     <span />
   </div>
 )
@@ -136,11 +141,12 @@ const BookOption = ({
     <div
       role="option"
       aria-selected={isSelected}
-      // A screen reader does not go inside an option, so the marks are said here.
+      // A screen reader does not go inside an option, so the marks and the reading are said here.
       aria-label={[
         book.name,
         ...book.details.authors,
         ...marksOf(book).map(({ label }) => label),
+        ...(book.reading ? describeReading(book.reading) : []),
       ].join(", ")}
       tabIndex={isTabStop ? 0 : -1}
       data-book={book.id}

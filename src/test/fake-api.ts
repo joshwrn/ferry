@@ -1,4 +1,4 @@
-import type { Activity, Book, Details, Shelf } from "@shared/domain"
+import type { Activity, Book, Details, Reading, Shelf } from "@shared/domain"
 import type { Api } from "@shared/ipc"
 import { vi, type Mocked } from "vitest"
 
@@ -24,9 +24,19 @@ export const makeBook = (
   },
   coverKey: null,
   coverType: "image/jpeg",
+  reading: null,
+  hasKoreaderDetails: false,
   addedAt: id,
   problem: null,
   lock: null,
+})
+
+export const makeReading = (reading: Partial<Reading> = {}): Reading => ({
+  status: "reading",
+  progress: null,
+  secondsRead: null,
+  lastReadAt: null,
+  ...reading,
 })
 
 export const makeShelf = (shelf: Partial<Shelf> = {}): Shelf => ({
@@ -54,7 +64,12 @@ const NOTHING_ADDED = {
   needCalibre: [],
 }
 
-const NOTHING_SENT = { sent: 0, failed: [], isCutOff: false }
+const NOTHING_SENT = {
+  sent: 0,
+  failed: [],
+  isCutOff: false,
+  hasOldCovers: false,
+}
 
 /** Puts a main process in `window.api` that a test can change and ask. */
 export const installFakeApi = (

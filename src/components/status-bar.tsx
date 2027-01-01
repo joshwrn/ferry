@@ -1,20 +1,23 @@
 import type { ReactElement } from "react"
 import { SquareIcon } from "lucide-react"
-import type { Activity, Book, BookState, KindleStatus } from "@shared/domain"
+import type { Activity, Book, KindleStatus } from "@shared/domain"
 
 import { labelOf, progressOf } from "@/lib/activity"
 import { countBooks } from "@/lib/count-books"
+import { FILTERS, type Filter } from "@/lib/filters"
 import { cn } from "@/lib/utils"
 import { KindleCorner } from "@/components/kindle-corner"
 import { Button } from "@/components/ui/button"
 
-/** The states that the status bar counts, and can show alone. */
-export type StateFilter = Extract<BookState, "missing" | "onlyOnKindle">
-
-const FILTERS: { state: StateFilter; label: string }[] = [
-  { state: "missing", label: "not on Kindle" },
-  { state: "onlyOnKindle", label: "only on Kindle" },
-]
+/** It gives way in a narrow window, or it would run under the Stop button. */
+const ActivityText = ({ activity }: { activity: Activity }): ReactElement => {
+  const text = `${labelOf(activity)}, ${progressOf(activity)}`
+  return (
+    <span className="block truncate" title={text}>
+      {text}
+    </span>
+  )
+}
 
 export const StatusBar = ({
   books,
@@ -28,8 +31,8 @@ export const StatusBar = ({
   books: Book[]
   shown: number
   selected: number
-  filter: StateFilter | null
-  onFilter: (filter: StateFilter | null) => void
+  filter: Filter | null
+  onFilter: (filter: Filter | null) => void
   kindle: KindleStatus
   activity: Activity | null
 }): ReactElement => (
@@ -39,22 +42,22 @@ export const StatusBar = ({
         ? countBooks(books.length)
         : `${shown.toLocaleString()} of ${countBooks(books.length)}`}
     </span>
-    {FILTERS.map(({ state, label }) => {
-      const count = books.filter((book) => book.state === state).length
+    {FILTERS.map((candidate) => {
+      const count = books.filter(candidate.accepts).length
       if (count === 0) return null
-      const isOn = filter === state
+      const isOn = filter === candidate
       return (
         <button
-          key={state}
+          key={candidate.label}
           type="button"
           aria-pressed={isOn}
-          onClick={() => onFilter(isOn ? null : state)}
+          onClick={() => onFilter(isOn ? null : candidate)}
           className={cn(
             "rounded-md px-2 py-1 hover:text-foreground",
             isOn && "bg-foreground/10 text-foreground",
           )}
         >
-          {count.toLocaleString()} {label}
+          {count.toLocaleString()} {candidate.label}
         </button>
       )
     })}
@@ -63,7 +66,7 @@ export const StatusBar = ({
     )}
     <span role="status" className="ml-auto min-w-0 pl-3">
       {activity ? (
-        `${labelOf(activity)}, ${progressOf(activity)}`
+        <ActivityText activity={activity} />
       ) : (
         <KindleCorner kindle={kindle} />
       )}

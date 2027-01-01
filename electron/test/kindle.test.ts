@@ -15,7 +15,7 @@ import { setTimeout } from "node:timers/promises"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Activity, Book, Edit, SendResult } from "../../shared/domain.ts"
-import type { BookFile } from "../book-files.ts"
+import type { KindleFile } from "../book-files.ts"
 import { Bookshelf } from "../bookshelf.ts"
 import { runJob } from "../jobs.ts"
 import {
@@ -133,7 +133,7 @@ describe("Sync", () => {
 
     const result = await shelf.sync()
 
-    expect(result).toEqual({ sent: 2, failed: [], isCutOff: false })
+    expect(result).toMatchObject({ sent: 2, failed: [], isCutOff: false })
     expect(await states(shelf)).toEqual({
       New: "synced",
       Dune: "synced",
@@ -217,7 +217,7 @@ describe("Sync", () => {
     })
     vi.spyOn(console, "error").mockImplementationOnce(() => {})
 
-    expect(await shelf.sync()).toEqual({
+    expect(await shelf.sync()).toMatchObject({
       sent: 1,
       failed: ["A"],
       isCutOff: false,
@@ -329,7 +329,11 @@ describe("Sync", () => {
         activity?.done === 1 && renameSync(at("Kindle"), at("Away")),
     })
 
-    expect(await shelf.sync()).toEqual({ sent: 1, failed: [], isCutOff: true })
+    expect(await shelf.sync()).toMatchObject({
+      sent: 1,
+      failed: [],
+      isCutOff: true,
+    })
     expect(existsSync(at("Kindle"))).toBe(false)
     expect(await states(shelf)).toMatchObject({ A: "synced", B: "missing" })
     expect(await states(openShelf())).toMatchObject({
@@ -466,7 +470,7 @@ it("keeps the covers of the books that are only on the Kindle", async () => {
 
 describe("The room that books need", () => {
   const delivery = (size: number, replaced: number | null): Delivery => {
-    const file = (bytes: number): BookFile => ({
+    const file = (bytes: number): KindleFile => ({
       id: 1,
       path: "",
       size: bytes,
@@ -474,6 +478,8 @@ describe("The room that books need", () => {
       addedAt: 0,
       epub: null,
       problem: null,
+      reading: null,
+      hasKoreaderDetails: false,
     })
     return {
       book: file(size),

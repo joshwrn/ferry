@@ -1,6 +1,7 @@
 import { rm, stat } from "node:fs/promises"
 import path from "node:path"
 
+import type { Book } from "../shared/domain.ts"
 import { EpubError, readEpub, type Epub } from "./epub/index.ts"
 import { canonical, isDiskGone, walk } from "./files.ts"
 import { CALIBRE_DATABASE } from "./folders.ts"
@@ -21,6 +22,9 @@ export type BookFile = {
 /** What the app calls a book: its title, or the file name of a book without one. */
 export const nameOf = ({ epub, path: file }: BookFile): string =>
   epub?.details.title ?? path.parse(file).name
+
+/** An EPUB on the Kindle, with what KOReader says about it. */
+export type KindleFile = BookFile & Pick<Book, "reading" | "hasKoreaderDetails">
 
 let lastId = 0
 
@@ -64,9 +68,9 @@ const readBook = async (
   }
 }
 
-const mapInOrder = async <TItem, TResult>(
+/** Does a few at a time, and gives the results in the order of the items. */
+export const mapInOrder = async <TItem, TResult>(
   items: TItem[],
-  limit: number,
   map: (item: TItem) => Promise<TResult>,
 ): Promise<TResult[]> => {
   const results: TResult[] = new Array(items.length)
@@ -74,7 +78,7 @@ const mapInOrder = async <TItem, TResult>(
   const work = async (): Promise<void> => {
     for (const [index, item] of queue) results[index] = await map(item)
   }
-  await Promise.all(Array.from({ length: limit }, work))
+  await Promise.all(Array.from({ length: READERS }, work))
   return results
 }
 
@@ -115,7 +119,9 @@ const matchKnown = (
 
 /** Fails when a file is no longer the one that the scan saw. A job can take minutes, and Finder does not
  * wait for it. */
-export const assertUnchanged = async (file: BookFile): Promise<void> => {
+export const assertUnchanged = async (
+  file: Pick<BookFile, "path" | "size" | "modifiedAt">,
+): Promise<void> => {
   const { size, mtimeMs } = await stat(file.path)
   if (size !== file.size || mtimeMs !== file.modifiedAt)
     throw new Error(`${path.basename(file.path)} has just changed.`)
@@ -140,7 +146,7 @@ export const scanBooks = async (
   const paths = files.filter((file) => isEpubName(file))
   const findKnown = matchKnown(known, paths)
 
-  const books = await mapInOrder(paths, READERS, async (bookPath) => {
+  const books = await mapInOrder(paths, async (bookPath) => {
     const found = await stat(bookPath).catch(() => null)
     // It was moved away during the scan, and the watcher asks for another one.
     if (!found) return null

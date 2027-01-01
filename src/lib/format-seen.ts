@@ -7,7 +7,8 @@ export const formatSeen = (time: number, now = Date.now()): string => {
   const date = new Date(time)
   // Rounded, because a day is an hour shorter or longer when the clocks change.
   const daysAgo = Math.round((startOfDay(now) - startOfDay(time)) / DAY)
-  if (daysAgo > 1)
+  // The clock of a Kindle can be ahead.
+  if (daysAgo > 1 || daysAgo < 0)
     return `on ${date.toLocaleDateString(undefined, { dateStyle: "medium" })}`
 
   const clock = date.toLocaleTimeString(undefined, { timeStyle: "short" })

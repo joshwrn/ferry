@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import type { BookState, KindleStatus, Shelf } from "@shared/domain"
 
 import { formatSeen } from "@/lib/format-seen"
-import { makeBook, makeShelf } from "@/test/fake-api"
+import { makeBook, makeReading, makeShelf } from "@/test/fake-api"
 import { book, openApp, selected, titles } from "@/test/open-app"
 
 const SHELF = makeShelf({
@@ -341,7 +341,12 @@ describe("The Kindle", () => {
     expect(api.stop).toHaveBeenCalledExactlyOnceWith("send")
 
     act(() => tellActivity(null))
-    api.sync.mockResolvedValue({ sent: 1, failed: [], isCutOff: true })
+    api.sync.mockResolvedValue({
+      sent: 1,
+      failed: [],
+      isCutOff: true,
+      hasOldCovers: true,
+    })
     await user.click(button(/^Sync/))
     expect(await screen.findByText("The Kindle went away")).toBeInTheDocument()
   })
@@ -349,7 +354,12 @@ describe("The Kindle", () => {
   it("says which books did not arrive", async () => {
     const { api, user } = await open(withStates())
     const failed = ["Dune", "Emma", "Persuasion", "Middlemarch"]
-    api.sync.mockResolvedValue({ sent: 1, failed, isCutOff: false })
+    api.sync.mockResolvedValue({
+      sent: 1,
+      failed,
+      isCutOff: false,
+      hasOldCovers: false,
+    })
     await user.click(button(/^Sync/))
 
     expect(
@@ -411,6 +421,68 @@ describe("The Kindle", () => {
     // A book that comes in later does not turn the filter on again.
     act(() => changeShelf(withStates({}, ["synced", "synced", "missing"])))
     await waitFor(() => expect(titles()).toHaveLength(3))
+  })
+
+  it("offers every book when a search finds nothing in a filter", async () => {
+    const { user } = await open(withStates())
+    await user.click(button(/^1 only on Kindle/))
+    await user.type(screen.getByRole("searchbox"), "Book 1")
+    await user.click(button(/^Search every book$/))
+
+    expect(titles()).toEqual(["Book 1"])
+    await user.type(screen.getByRole("searchbox"), " and no more")
+    expect(screen.getByText(/^Nothing found/)).toBeVisible()
+    expect(
+      screen.queryByRole("button", { name: "Search every book" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("shows how far each book is read", async () => {
+    const readings = [
+      makeReading({ progress: 0.55, secondsRead: 2880 }),
+      makeReading({ status: "finished" }),
+      null,
+      makeReading({ status: "onHold", progress: 0.3 }),
+    ]
+    const shelf = withStates({}, ["synced", "synced", "synced", "synced"])
+    const { user } = await open({
+      ...shelf,
+      books: shelf.books.map((each, index) => ({
+        ...each,
+        reading: readings[index] ?? null,
+        hasKoreaderDetails: index === 1,
+      })),
+    })
+    expect(book("Book 1")).toHaveAccessibleName(/Reading · 55% · 48 min read$/)
+    expect(book("Book 3")).toHaveAccessibleName("Book 3")
+
+    expect(
+      within(book("Book 2")).getByRole("img", { name: "Finished" }),
+    ).toBeVisible()
+
+    await user.click(button(/^1 reading/))
+    expect(titles()).toEqual(["Book 1"])
+    await user.click(button(/^1 finished/))
+    expect(titles()).toEqual(["Book 2"])
+    await user.dblClick(book("Book 2"))
+    const panel = screen.getByRole("complementary")
+    expect(within(panel).getByText("Finished")).toBeVisible()
+    expect(within(panel).getByText(/that you chose there/)).toBeVisible()
+  })
+
+  it("says so when KOReader keeps the old covers", async () => {
+    const { api, user } = await open(withStates())
+    api.sync.mockResolvedValue({
+      sent: 1,
+      failed: [],
+      isCutOff: false,
+      hasOldCovers: true,
+    })
+    await user.click(button(/^Sync/))
+
+    expect(
+      await screen.findByText("KOReader still shows the old covers"),
+    ).toBeVisible()
   })
 
   it("marks each book that is not as it should be", async () => {

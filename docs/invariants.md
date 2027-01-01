@@ -2,7 +2,8 @@
 
 1. **The EPUB is the truth.** There is no database. Names and folders are made from the EPUB's details
    and never read back as details (`docs/adr/0001-the-epub-is-the-truth.md`). Everything in `userData` except `settings.json` can be deleted and
-   is rebuilt. That forgets how the window shows the books (grid or list, and the order), and no more.
+   is rebuilt. That forgets how the window shows the books (grid or list, and the order), and which covers
+   KOReader still has to read again, and no more.
 2. **A book file is replaced whole or not at all.** A new file is written beside its place under a
    temporary name, flushed, and renamed. One function is allowed to overwrite a book, and one never does.
    The one that does looks again right before the rename, and leaves a book alone that has changed since.
@@ -10,7 +11,8 @@
    moved or deleted. KOReader finds the reading position by the path, and stores it as a place in the
    chapters. The one exception is "Replace the Kindle's copy", which the user confirms
    (`docs/adr/0002-books-are-paired-by-their-text.md`). The app never makes the Kindle folder: when it is
-   not there, the Kindle is not connected.
+   not there, the Kindle is not connected. A Sync never deletes a book that is only on the Kindle, because
+   it can be the only copy. A change to any of this is tried on a FAT32 disk image before a real Kindle.
 4. **One job touches book files at a time.** A job looks at the disk after it starts, never before. Only
    the covers are read outside a job, because the page cannot wait for them.
 5. **The page cannot name a file.** It sends the number that main gave to a book, and main looks up the
@@ -23,3 +25,6 @@
 9. **The internet is used only when the user looks up or fills in details.** calibre's command does it, and
    gets the title (or the file name of a book without one), the authors and the ISBN, and nothing else
    (`electron/calibre.ts`).
+10. **KOReader's files are read and not written, but for its cache of covers**, which loses the rows of the
+    books that were sent. Nothing that KOReader wrote is ever run
+    (`docs/adr/0004-reading-comes-from-koreaders-files.md`).
