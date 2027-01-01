@@ -8,6 +8,17 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
+/** A dialog gives the focus back to its button when it closes, and the browser counts that as keyboard
+ * focus after Escape. Only Tab means that the user has come to the button. */
+let isTabbing = false
+window.addEventListener(
+  "keydown",
+  (event) => {
+    isTabbing = event.key === "Tab"
+  },
+  true,
+)
+
 /** A tooltip with the name and the keys of a shortcut, around the button that does the same. */
 export const ShortcutTooltip = ({
   id,
@@ -19,7 +30,12 @@ export const ShortcutTooltip = ({
   const { label, keys } = SHORTCUTS[id]
 
   return (
-    <Tooltip>
+    <Tooltip
+      onOpenChange={(isOpen, details) => {
+        if (isOpen && details.reason === "trigger-focus" && !isTabbing)
+          details.cancel()
+      }}
+    >
       <TooltipTrigger render={children} />
       <TooltipContent side="bottom">
         {label}

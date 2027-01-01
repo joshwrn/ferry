@@ -65,7 +65,8 @@
   /* Selected text. The colour is opaque, so it never mixes with what is under it. */
   --highlight: oklch(0.899 0.052 249.6);
   --highlight-foreground: oklch(0.145 0 0);
-  --border: oklch(0.922 0 0);
+  /* Part black and not grey. An opaque grey is as light as the page over a dark desktop. */
+  --border: oklch(0 0 0 / 10%);
   /* Fainter than `--border`. A field is on the same plane as the text around it, so its edge only
      says where to type. */
   --input: oklch(0.955 0 0);
@@ -251,6 +252,15 @@ body[data-scrim-open] .drag-region {
 
 /* Reduced motion: keep the opacity, drop the movement. */
 @media (prefers-reduced-motion: reduce) {
+  /* What the popups and dialogs enter and leave with (`tw-animate-css`). */
+  * {
+    --tw-enter-scale: 1;
+    --tw-exit-scale: 1;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
+    --tw-exit-translate-x: 0;
+    --tw-exit-translate-y: 0;
+  }
   .animate-materialize {
     animation: fade-in 0.2s ease both;
   }

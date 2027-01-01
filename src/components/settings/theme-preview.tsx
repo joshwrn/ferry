@@ -49,7 +49,7 @@ export const ThemePreview = ({ theme }: { theme: Theme }): ReactElement => (
     {theme === "system" && (
       <WindowPreview
         theme="dark"
-        className="[clip-path:polygon(100%_0,100%_100%,0_100%)]"
+        className="[clip-path:polygon(100%_0,calc(100%+1px)_0,calc(100%+1px)_calc(100%+1px),0_calc(100%+1px),0_100%)]"
       />
     )}
   </span>
