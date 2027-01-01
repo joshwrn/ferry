@@ -1,0 +1,163 @@
+# Design Guide
+
+You are tasked with creating beautiful but functional designs, always put thought into the layout and use the context of the rest of the app to make sure the design is consistent and cohesive.
+
+For example, if we need to create new component, think about the context of where the component will be used and what it's actual purpose is. A dialog may not be a good fit if we are going to need to interact with other parts of the app while it's open. And toasts should be used sparingly as the notification should be placed in the context of where the user is. Keep the design beautiful and sensible.
+
+## Nested corner radii
+
+When one rounded element sits inside another — a button in the corner of a field, a field
+inside a panel — their corners must be **concentric** so the gap between them stays even all
+the way round the curve. The rule:
+
+> **inner radius = outer radius − gap** (equivalently, **outer = inner + padding**)
+
+So a send button with an 8px radius, inset 10px from a field's edge, needs the field at 18px
+(`8 + 10`). Pick the numbers that make it true — usually adjust the outer radius or the inset,
+whichever moves — and prefer the radius tokens (`--radius-*`, `rounded-lg/xl/…`). A pill inside
+a pill (`rounded-full` both) satisfies it for free at any inset.
+
+## Corner smoothing
+
+Every corner in the app is a **continuous curve**, not a circular arc — the shape macOS draws,
+and what Figma calls corner smoothing. It is set once, in `@layer base` (`index.css`), as
+`-electron-corner-smoothing: system-ui` (60% on macOS, 0% elsewhere). The selector is
+`*, ::before, ::after`, because the property does not inherit and `*` matches no pseudo-element —
+a rounded `::before` or `::after` would keep the old arc beside the element it decorates. Don't
+set it per component: the point of one value everywhere is that two corners at the same radius
+read as the same shape.
+
+It is an Electron rule, not a CSS standard — a browser ignores it, so it belongs to the renderer
+and nowhere else. It changes shape only, so the concentric rule above is
+unaffected. Three things were checked in a window rather than assumed to follow the curve: the
+fill, the border, and the clip of an `overflow-hidden` child. Electron's documentation adds the
+outline and the shadow, which is what "Edges" below draws with. `rounded-full` is left alone —
+smoothing backs off when the element is too small for the value it is given — so pills stay
+capsules and circles stay circles.
+
+The **window's own** corners are not this. macOS draws the frame of a standard window and picks its
+radius.
+
+## Edges
+
+A surface is closed by **light, not a drawn line**. `shadow-edge` (defined as `--shadow-edge`
+in `index.css`) is the one edge treatment. Reach for it wherever an element would otherwise carry
+`border border-border` on a filled background: cards, rows, inputs, filled buttons, select triggers,
+the cover of a book.
+
+**It flips per theme** (`--edge` in `:root` and `.dark`), because the same trick does not work in
+both. On dark the edge is drawn *into* the surface with light: a white rim and a white inset ring. On
+light a white edge over a near-white surface is nothing at all, so light gets a soft drop shadow below
+the element, plus a faint white top highlight.
+
+- **The highlight needs a fill.** It is white at a low alpha, so it does its work over `bg-muted/30` and
+  friends. On a surface with no fill, add a fill rather than putting the border back.
+- **A card-sized surface may still want a ring with it.** Pair it with `ring-1 ring-foreground/5`. On
+  light the filled `button` variants use this ring *instead of* the edge.
+- **It takes up no room.** A border was 1px of layout on each side; a shadow is none.
+
+The rule is about *closing a surface*, so a **divider** inside one is still a drawn line:
+`divide-border/60` between the rows of a card, and `border-border/60` above the status bar. An
+**absence**, such as the dashed circle of a book that is not on the Kindle, has no surface to light.
+
+Controls keep a `border border-transparent` where focus paints it (`focus-visible:border-ring`
+on buttons, inputs and the select trigger): the border is a reserved lane, invisible until
+focus, so nothing shifts when it arrives.
+
+## Settings
+
+Every section is built from `components/settings/settings-section.tsx`, so that they read as one:
+
+- Settings is a column of `SettingsSection`s with `gap-10` between them. Space and the heading divide
+  the sections. There is no line between two of them.
+- What a section holds sits on a card. `SettingsCard` holds rows, with a divider between them, and
+  `SETTINGS_SURFACE` is the same surface for a card with one thing in it.
+- The main choice of a section, such as the theme, is a row of `SETTINGS_TILE`s and not a select, so
+  the reader sees every choice.
+
+## The transparent window
+
+The whole window is the macOS sidebar vibrancy, and the page is a tint over it, in light and dark.
+It is on by default. Settings → Appearance → Transparent window turns it off, and then the page is
+opaque. `[data-transparent]` in `index.css` gives `--page-surface` an alpha.
+
+- **The window is one plane.** `app.tsx` paints `--page-surface` once, behind the toolbar, the page and
+  the status bar. No surface inside it fills with `bg-page-surface` again: on a translucent
+  page a second coat doubles the tint and draws a darker box.
+- **A fade over scrolled content is a mask, not a gradient of the page fill.** A gradient from a
+  translucent fill draws a darker band and still shows the content through it.
+- **No `backdrop-blur` over the page.** Chromium draws the blurred backdrop over the sharp one, so over a
+  translucent page the sharp text shows through its own blur, like a glow. The scrim of a dialog only
+  dims. A blur over something opaque, such as the cover of a book, is fine.
+- **Muted text holds 4.5:1 over any desktop.** The light transparent window has a darker
+  `--muted-foreground` for that. Change the tint or the text, and measure both themes again over a light
+  and a dark wallpaper. The text colour gives way before the transparency does.
+
+## Floating surfaces
+
+The Edges rule above is about a surface sitting *on* the page. A surface that floats *in front
+of* it — popover, dropdown, context menu, select, dialog, tooltip — is a different problem, and
+takes a different recipe:
+
+> `bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10`
+
+Not `shadow-edge`, which is an inset treatment for closing an in-page shape and says nothing
+about depth; and `ring-foreground/10` rather than the card's `/5`, because a surface off the
+page has to hold its own outline against whatever is behind it. `popover`, `dropdown-menu`,
+`context-menu`, `select`, `tooltip` and `toast` are on it exactly. `dialog` takes the fill and the ring
+but no shadow, because its backdrop already separates it from the page. The surface itself never
+takes `shadow-edge`. A card inside a dialog does, because it sits on the dialog.
+
+**Nothing here is inverted.** A dark-on-light-theme tooltip is the one element in the app that
+contradicts the theme the user picked, and it is not special enough to earn that. The fill is
+`--popover` on both themes, the same as its neighbours.
+
+## `--border` and `--input`
+
+Two tokens, and the difference between them is what the line is *for*. `--border` divides two
+surfaces; `--input` only marks where to type, on the same plane as the text around it, so it is
+the fainter of the two in both themes. `textarea.tsx` takes `--input` for its edge, and the one-line
+fields are closed by `shadow-edge`. Anything that is a filled shape the eye has to *find* — the checkbox's 16px box, the switch's off track — takes
+`--border` instead, because at that size the element is all edge and a field's faint line
+disappears. `--input` is also the fill behind a disabled field (`bg-input/50`), which follows it
+lighter.
+
+`textarea.tsx` answers focus with `focus-visible:border-foreground/20` and no ring, where `input.tsx`
+and the select trigger use `border-ring` and `ring-ring/50`. The argument is in the component. Do not
+add a third answer.
+
+## Focus
+
+The focus ring shows where the keyboard is. It appears for the keyboard and not for a click
+(`focus-visible`), and it is always ours, never the ring of the browser.
+
+- **The ring is 3px of `--ring` at 50%.** `index.css` draws it as an outline on everything that takes
+  the focus. A new link, row or button needs no focus class.
+- A control with a border paints the border as well: `outline-none focus-visible:border-ring
+  focus-visible:ring-3 focus-visible:ring-ring/50`, as `Button` does. A small or crowded control
+  draws a 2px ring in its place.
+- Use `outline-none` alone only where something else shows the focus: the caret of a `Textarea` (see
+  `--border` and `--input` above), or the highlighted item of a menu. A layer that takes the focus only
+  to hold the keyboard, such as a dialog, shows none.
+
+## Mouse down
+
+A button does not change while the mouse is held down on it: no shrink, no shift, no deeper color. It
+keeps its hover look until the click acts. So write no `active:` class and no `:active` rule for one.
+The grabbing cursor of a surface that is being dragged is not such an effect, and stays.
+
+## Typography
+
+- **Avoid all-caps text** (`uppercase`). It reads as aggressive and shouty, and it hurts
+  legibility. Use normal casing and lean on size, weight, and color to set hierarchy
+  instead.
+
+## Text selection
+
+- **The chrome is an app, not a document.** `user-select: none` is set on `body` in `index.css`, so
+  buttons, labels and rows don't drag-select like prose.
+- **Copyable content opts back in** with the `select-text` utility: an ISBN, a path, an error. Form
+  fields stay selectable automatically.
+- **Selected text is `--highlight`**, and it is opaque. Nothing else gets that colour.
+- **A selected book is a ring**, not a fill: `ring-2 ring-foreground/70` around its cover, with a gap. A
+  cover can have any colour, and a tint over it would change the picture.

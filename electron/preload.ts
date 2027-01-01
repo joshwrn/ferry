@@ -1,11 +1,13 @@
-import { contextBridge } from "electron"
+import { contextBridge, ipcRenderer } from "electron"
 
-import type { Api } from "./api.d.ts"
-
-const { electron, chrome, node } = process.versions
+import { CHANNELS, type Api } from "../shared/ipc.ts"
 
 const api: Api = {
-  versions: { electron, chrome, node },
+  getTheme: () => ipcRenderer.invoke(CHANNELS.getTheme),
+  setTheme: (theme) => ipcRenderer.invoke(CHANNELS.setTheme, theme),
+  getTransparency: () => ipcRenderer.invoke(CHANNELS.getTransparency),
+  setTransparency: (isTransparent) =>
+    ipcRenderer.invoke(CHANNELS.setTransparency, isTransparent),
 }
 
 contextBridge.exposeInMainWorld("api", api)

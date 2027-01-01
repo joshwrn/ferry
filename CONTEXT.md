@@ -1,0 +1,15 @@
+# Better Calibre
+
+The words this app uses, in the code and on the screen.
+
+| Word | Meaning |
+|---|---|
+| Library | The folder on the Mac that holds the books. |
+| Kindle folder | The folder on the Kindle that books are sent to. |
+| Shelf | What the window shows: every Library book and every Kindle book, paired. |
+| Text key | A hash of a book's chapters and pictures, without its cover. Editing details or the cover does not change it. |
+| Contents key | A hash of every file inside the EPUB. Any edit changes it. |
+| Locked book | One that can be read and sent but not edited, because an edit could damage it. |
+| Sidecar | KOReader's `<name>.sdr` folder beside a book, which holds the reading position. |
+| Details | What the EPUB says about the book: title, authors, series and so on. Not "metadata" on the screen. |
+| Sync | Sends every missing or changed book to the Kindle. It never deletes one. |
