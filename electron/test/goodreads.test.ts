@@ -18,3 +18,9 @@ it("keeps a title inside the search, whatever is in it", () => {
   expect([...address.searchParams]).toEqual([["q", title]])
   expect(address.hash).toBe("")
 })
+
+it("cuts a title that no search would take", () => {
+  const address = goodreadsSearchFor("(".repeat(1_000_000))
+
+  expect(address.length).toBeLessThan(1000)
+})

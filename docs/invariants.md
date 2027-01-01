@@ -28,7 +28,7 @@
    and the first author to Apple Books and Open Library (`electron/find-covers.ts`), and gets the pictures that
    they name. For a picture that the user drops from a website, main
    asks for the addresses that came with it, without cookies (`electron/picture.ts`). "Find on Goodreads"
-   opens the browser on a search for the title, and the app itself asks Goodreads nothing (`electron/goodreads.ts`).
+   opens the browser on a search for the title (or the file name), and the app itself asks Goodreads nothing (`electron/goodreads.ts`).
 10. **KOReader's files are read and not written, but for its cache of covers**, which loses the rows of the
     books that were sent. Nothing that KOReader wrote is ever run
     (`docs/adr/0004-reading-comes-from-koreaders-files.md`).

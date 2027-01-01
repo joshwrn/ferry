@@ -85,8 +85,12 @@ export const useBookActions = (
 
   const showInFinder = (book: Book): void =>
     void window.api.showInFinder(book.id)
-  const findOnGoodreads = (book: Book): void =>
-    void window.api.findOnGoodreads(book.id)
+  const findOnGoodreads = useMutation({
+    mutationFn: async (book: Book) => {
+      // The search is for the title in the book, and the user can just have put that right.
+      if (await editor.saveChanges()) await window.api.findOnGoodreads(book.id)
+    },
+  })
   const send = (): void =>
     sendBooks.mutate(() => window.api.sendToKindle(idsOf(unsent)))
   const addToLibrary = (): void =>
@@ -137,7 +141,7 @@ export const useBookActions = (
     actions: {
       openInDefaultApp: canReach ? () => openInDefaultApp.mutate(single) : null,
       showInFinder: canReach ? () => showInFinder(single) : null,
-      findOnGoodreads: canReach ? () => findOnGoodreads(single) : null,
+      findOnGoodreads: single ? () => findOnGoodreads.mutate(single) : null,
       send: isConnected && unsent.length > 0 ? send : null,
       replace:
         isConnected && single?.state === "otherEdition"

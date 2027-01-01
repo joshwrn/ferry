@@ -14,7 +14,7 @@ export const CommandButtons = ({
 }: {
   commands: BookCommand[]
 }): ReactElement => (
-  <div className="flex items-center justify-center gap-1">
+  <div className="flex items-center justify-center gap-0.5">
     {commands.map(({ icon: Icon, label, run, isDestructive }) => (
       <Tooltip key={label}>
         <TooltipTrigger

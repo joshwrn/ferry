@@ -155,7 +155,10 @@ export const registerIpc = (
   })
   handle("findOnGoodreads", async (value) => {
     const file = bookshelf.findFile(Id.parse(value))
-    if (file) await shell.openExternal(goodreadsSearchFor(nameOf(file)))
+    if (!file) return
+    await shell.openExternal(goodreadsSearchFor(nameOf(file))).catch(() => {
+      throw new Error("macOS could not open your browser.")
+    })
   })
 
   handle("sync", () => bookshelf.sync())

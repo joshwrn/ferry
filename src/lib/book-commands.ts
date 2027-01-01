@@ -14,7 +14,7 @@ import type { BookAction, BookActions } from "@/lib/book-actions"
 import { GoodreadsIcon } from "@/components/goodreads-icon"
 
 export type BookCommand = {
-  icon: ComponentType<{ className?: string }>
+  icon: ComponentType
   label: string
   /** Null is what cannot be done now. */
   run: BookAction | null
