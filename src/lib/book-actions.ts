@@ -23,6 +23,7 @@ export type BookAction = () => void
 export type BookActions = Record<
   | "openInDefaultApp"
   | "showInFinder"
+  | "findOnGoodreads"
   | "send"
   | "replace"
   | "addToLibrary"
@@ -84,6 +85,8 @@ export const useBookActions = (
 
   const showInFinder = (book: Book): void =>
     void window.api.showInFinder(book.id)
+  const findOnGoodreads = (book: Book): void =>
+    void window.api.findOnGoodreads(book.id)
   const send = (): void =>
     sendBooks.mutate(() => window.api.sendToKindle(idsOf(unsent)))
   const addToLibrary = (): void =>
@@ -134,6 +137,7 @@ export const useBookActions = (
     actions: {
       openInDefaultApp: canReach ? () => openInDefaultApp.mutate(single) : null,
       showInFinder: canReach ? () => showInFinder(single) : null,
+      findOnGoodreads: canReach ? () => findOnGoodreads(single) : null,
       send: isConnected && unsent.length > 0 ? send : null,
       replace:
         isConnected && single?.state === "otherEdition"

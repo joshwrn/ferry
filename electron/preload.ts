@@ -43,6 +43,7 @@ const api: Api = {
   trashBooks: (ids) => ipcRenderer.invoke(CHANNELS.trashBooks, ids),
   openBook: (id) => ipcRenderer.invoke(CHANNELS.openBook, id),
   showInFinder: (id) => ipcRenderer.invoke(CHANNELS.showInFinder, id),
+  findOnGoodreads: (id) => ipcRenderer.invoke(CHANNELS.findOnGoodreads, id),
 
   sync: () => ipcRenderer.invoke(CHANNELS.sync),
   sendToKindle: (ids) => ipcRenderer.invoke(CHANNELS.sendToKindle, ids),

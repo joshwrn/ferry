@@ -111,6 +111,7 @@ export const installFakeApi = (
     trashBooks: vi.fn(async () => {}),
     openBook: vi.fn(async () => {}),
     showInFinder: vi.fn(async () => {}),
+    findOnGoodreads: vi.fn(async () => {}),
     sync: vi.fn(async () => NOTHING_SENT),
     sendToKindle: vi.fn(async () => NOTHING_SENT),
     replaceOnKindle: vi.fn(async () => NOTHING_SENT),
