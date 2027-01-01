@@ -11,17 +11,6 @@ window.matchMedia ??= ((query: string) => ({
   removeEventListener: () => {},
 })) as unknown as typeof window.matchMedia
 
-globalThis.ResizeObserver ??= class {
-  public observe(): void {}
-  public unobserve(): void {}
-  public disconnect(): void {}
-} as typeof ResizeObserver
-
-Element.prototype.scrollIntoView ??= () => {}
-
-// The app is for macOS only, and jsdom reports no platform.
-Object.defineProperty(window.navigator, "platform", { value: "MacIntel" })
-
 afterEach(() => {
   cleanup()
   localStorage.clear()

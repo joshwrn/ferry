@@ -1,4 +1,10 @@
-import { mkdtempSync, readdirSync, writeFileSync } from "node:fs"
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -33,8 +39,15 @@ describe("Settings", () => {
     const settings = new SettingsStore(directory)
     settings.set({ isTransparent: false })
     settings.set({ theme: "dark" })
+    const windowState = {
+      bounds: { x: 10, y: 20, width: 900, height: 600 },
+      isMaximized: true,
+      isFullScreen: false,
+    }
+    settings.set({ windowState })
 
     const reopened = new SettingsStore(directory)
+    expect(reopened.get("windowState")).toEqual(windowState)
     expect(reopened.get("isTransparent")).toBe(false)
     expect(reopened.get("theme")).toBe("dark")
     expect(readdirSync(directory)).toEqual(["settings.json"])
@@ -55,6 +68,26 @@ describe("Settings", () => {
     const settings = new SettingsStore(directory)
     expect(settings.get("theme")).toBe("system")
     expect(settings.get("libraryFolder")).toBe("/Books")
+  })
+})
+
+describe("A settings file that goes wrong", () => {
+  it("is kept aside, so that a typo does not cost the rest", () => {
+    const typo = '{ "libraryFolder": "/Books", }'
+    save(typo)
+    new SettingsStore(directory).set({ theme: "dark" })
+
+    const aside = path.join(directory, "settings.json.broken")
+    expect(readFileSync(aside, "utf8")).toBe(typo)
+  })
+
+  it("changes nothing when it cannot be written", () => {
+    const settings = new SettingsStore(directory)
+    chmodSync(directory, 0o500)
+
+    expect(() => settings.set({ theme: "dark" })).toThrow()
+    chmodSync(directory, 0o700)
+    expect(settings.get("theme")).toBe("system")
   })
 })
 

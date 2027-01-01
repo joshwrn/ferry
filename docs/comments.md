@@ -8,7 +8,7 @@ that already exists.
 ## Scope
 
 This standard covers **code comments**, in every language the repo holds:
-TypeScript, CSS and shell. Step 2 also covers pull request descriptions.
+TypeScript and CSS. Step 2 also covers pull request descriptions.
 
 It does not cover:
 

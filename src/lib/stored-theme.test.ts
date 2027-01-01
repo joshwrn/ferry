@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { applyStoredTheme, storeTheme, storeTransparency } from "./stored-theme"
 
@@ -15,6 +15,16 @@ describe("The look before the first paint", () => {
 
     expect(root).toHaveAttribute("data-transparent")
     expect(root).not.toHaveClass("dark")
+  })
+
+  it("is dark on the first launch when the system is", () => {
+    vi.spyOn(window, "matchMedia").mockReturnValueOnce({
+      matches: true,
+    } as MediaQueryList)
+    applyStoredTheme()
+
+    expect(root).toHaveClass("dark")
+    expect(root).toHaveAttribute("data-transparent")
   })
 
   it("is what the user chose on the next launch", () => {

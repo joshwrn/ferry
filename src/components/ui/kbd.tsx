@@ -1,9 +1,9 @@
 import * as React from "react"
 
-import { useFormatKeys } from "@/lib/shortcuts"
+import { formatKeys } from "@/lib/shortcuts"
 import { cn } from "@/lib/utils"
 
-/** The keys of a shortcut, written the way the reader's machine writes them. */
+/** The keys of a shortcut, as `lib/shortcuts.ts` names them. */
 function Kbd({
   keys,
   className,
@@ -11,8 +11,6 @@ function Kbd({
 }: Omit<React.ComponentProps<"kbd">, "children"> & {
   keys: string
 }): React.ReactElement {
-  const formatKeys = useFormatKeys()
-
   return (
     <kbd
       data-slot="kbd"

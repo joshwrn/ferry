@@ -61,13 +61,18 @@ const createWindow = (settings: SettingsStore): void => {
   })
 
   window.on("close", () => {
-    settings.set({
-      windowState: {
-        bounds: window.getNormalBounds(),
-        isMaximized: window.isMaximized(),
-        isFullScreen: window.isFullScreen(),
-      },
-    })
+    try {
+      settings.set({
+        windowState: {
+          bounds: window.getNormalBounds(),
+          isMaximized: window.isMaximized(),
+          isFullScreen: window.isFullScreen(),
+        },
+      })
+    } catch (error) {
+      // A full disk costs the place of the window, and Electron would show the error in a dialog.
+      console.error(error)
+    }
   })
 
   // The app is offline, so nothing it shows may open another window or leave the page.
@@ -113,9 +118,8 @@ const start = async (): Promise<void> => {
   app.on("activate", () => showWindow(settings))
 }
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit()
-})
+// Without a listener, Electron quits. A Mac app stays open without its window.
+app.on("window-all-closed", () => {})
 
 // Two instances would write the same settings and the same books.
 if (app.requestSingleInstanceLock()) void start()

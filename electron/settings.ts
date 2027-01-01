@@ -1,4 +1,11 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs"
 import path from "node:path"
 
 import type { Rectangle } from "electron"
@@ -72,21 +79,25 @@ export class SettingsStore {
     return this.settings[key]
   }
 
+  /** Throws when the file cannot be written, and then nothing has changed. */
   public set(changes: Partial<Settings>): void {
-    this.settings = { ...this.settings, ...changes }
+    const settings = { ...this.settings, ...changes }
     mkdirSync(path.dirname(this.file), { recursive: true })
     // A crash halfway through a write in place would leave half a file, and every choice would be lost.
     const draft = `${this.file}.part`
-    writeFileSync(draft, `${JSON.stringify(this.settings, null, 2)}\n`)
+    writeFileSync(draft, `${JSON.stringify(settings, null, 2)}\n`)
     renameSync(draft, this.file)
+    this.settings = settings
   }
 
   private read(): Settings {
+    if (!existsSync(this.file)) return SETTINGS.parse({})
     try {
-      const saved: unknown = JSON.parse(readFileSync(this.file, "utf8"))
-      return SETTINGS.catch(() => SETTINGS.parse({})).parse(saved)
+      return SETTINGS.parse(JSON.parse(readFileSync(this.file, "utf8")))
     } catch {
-      // No file on the first launch, or one that is not JSON.
+      // The next write would replace the file. A comma too many by hand must not cost the user the
+      // rest of what is in it.
+      copyFileSync(this.file, `${this.file}.broken`)
       return SETTINGS.parse({})
     }
   }

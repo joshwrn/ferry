@@ -51,7 +51,8 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* 4.5:1 on `--muted` too, where `Kbd` writes in it. */
+  --muted-foreground: oklch(0.54 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -120,7 +121,7 @@
   [data-transparent] {
     --page-tint: oklch(0.985 0 0);
     --page-surface: color-mix(in oklch, var(--page-tint) 60%, transparent);
-    /* The usual value has 4.53:1 on an opaque page, so it has nothing to give to the desktop. */
+    /* Darker than on an opaque page, because a dark desktop takes some of the contrast. */
     --muted-foreground: oklch(0.45 0 0);
   }
 
@@ -208,8 +209,6 @@
     }
   }
 
-  /* `backwards` and not `both`. A transform that stays on the element makes it a backdrop root, and
-     any glass inside it would then blur nothing. */
   .animate-materialize {
     animation: materialize 0.42s var(--ease-spring) backwards;
     /* A custom property and not an inline `animation-delay`, which would beat the reduced-motion
@@ -242,6 +241,12 @@
   .no-drag {
     -webkit-app-region: no-drag;
   }
+}
+
+/* A drag region takes the mouse whatever is painted over it, so a click on the scrim of a dialog would
+   drag the window and not close the dialog. `markScrim` (`lib/scrim.ts`) sets the attribute. */
+body[data-scrim-open] .drag-region {
+  -webkit-app-region: no-drag;
 }
 
 /* Reduced motion: keep the opacity, drop the movement. */

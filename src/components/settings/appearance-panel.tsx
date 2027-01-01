@@ -27,11 +27,10 @@ const THEME_CHOICES: { value: Theme; label: string }[] = [
 ]
 
 export const AppearancePanel = (): ReactElement => {
-  // No tile shows as chosen until the stored value is read. A guess would highlight one tile and then
-  // move the highlight to another.
+  // Neither shows a choice until the stored value is read. A guess would show one and then change it.
   const theme = useTheme().data ?? null
   const setTheme = useSetTheme()
-  const isTransparent = useTransparency().data ?? true
+  const isTransparent = useTransparency().data
   const setTransparency = useSetTransparency()
 
   return (
@@ -65,7 +64,8 @@ export const AppearancePanel = (): ReactElement => {
           action={
             <Switch
               aria-label="Transparent window"
-              checked={isTransparent}
+              checked={isTransparent === true}
+              disabled={isTransparent === undefined}
               onCheckedChange={(isOn) => setTransparency.mutate(isOn)}
             />
           }

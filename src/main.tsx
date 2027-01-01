@@ -1,13 +1,18 @@
 import "./index.css"
 
 import { StrictMode } from "react"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query"
 import { MotionConfig } from "motion/react"
 import { createRoot } from "react-dom/client"
 
 import { App } from "@/app"
+import { reasonOf } from "@/lib/reason"
 import { applyStoredTheme } from "@/lib/stored-theme"
-import { Toaster } from "@/components/ui/toast"
+import { toast, Toaster } from "@/components/ui/toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 const root = document.getElementById("root")
@@ -15,8 +20,12 @@ if (!root) throw new Error("index.html has no #root")
 
 applyStoredTheme()
 
-/** Main says when something it answered has changed, so an answer never becomes stale on its own. */
+/** Only the page changes what it asks main for, and each change writes the cache, so an answer never
+ * becomes stale on its own. */
 const queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onError: (error) => toast.add({ type: "error", title: reasonOf(error) }),
+  }),
   defaultOptions: {
     queries: { staleTime: Infinity, retry: false, networkMode: "always" },
     mutations: { networkMode: "always" },

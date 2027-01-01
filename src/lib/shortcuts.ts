@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react"
+import { useEffect } from "react"
 
 import { useLiveRef } from "@/lib/use-live-ref"
 
@@ -9,7 +9,7 @@ type ShortcutPlace = "anywhere" | "outsideField" | "field"
 type Shortcut = {
   label: string
   place: ShortcutPlace
-  /** `Mod` is ⌘ on a Mac and Ctrl elsewhere. */
+  /** `Mod` is ⌘, and every shortcut has it. */
   keys: string
 }
 
@@ -39,35 +39,18 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = DECLARED
 const FIELD =
   'input, textarea, [contenteditable="true"], [role="textbox"], [role="combobox"]'
 
-const isMac = (): boolean => navigator.platform.startsWith("Mac")
+const SYMBOLS: Record<string, string> = { Mod: "⌘", Shift: "⇧", Enter: "↵" }
 
-const MAC_NAMES: Record<string, string> = {
-  Mod: "⌘",
-  Shift: "⇧",
-  Enter: "↵",
-}
-
-const PC_NAMES: Record<string, string> = { Mod: "Ctrl" }
-
-const formatFor =
-  (isOnMac: boolean) =>
-  (keys: string): string => {
-    const names = isOnMac ? MAC_NAMES : PC_NAMES
-    return keys
-      .split("-")
-      .map((key) => names[key] ?? (key.length === 1 ? key.toUpperCase() : key))
-      .join(isOnMac ? "" : "+")
-  }
-
-/** Formats the keys of a shortcut for this machine: ⌘F on a Mac, and Ctrl+F elsewhere. */
-export const useFormatKeys = (): ((keys: string) => string) =>
-  formatFor(useSyncExternalStore(() => () => {}, isMac))
+/** Writes the keys of a shortcut the way macOS does: ⇧⌘S. */
+export const formatKeys = (keys: string): string =>
+  keys
+    .split("-")
+    .map((key) => SYMBOLS[key] ?? key.toUpperCase())
+    .join("")
 
 const isPressed = (event: KeyboardEvent, keys: string): boolean => {
-  const hasMod = keys.includes("Mod-")
-  const [needsMeta, needsCtrl] = isMac() ? [hasMod, false] : [false, hasMod]
-  if (event.altKey || event.shiftKey !== keys.includes("Shift-")) return false
-  if (event.metaKey !== needsMeta || event.ctrlKey !== needsCtrl) return false
+  const isPlain = !event.altKey && !event.ctrlKey && event.metaKey
+  if (!isPlain || event.shiftKey !== keys.includes("Shift-")) return false
 
   // The browser reports "S" for ⇧S, and for S with Caps Lock on.
   const key = keys.slice(keys.lastIndexOf("-") + 1)

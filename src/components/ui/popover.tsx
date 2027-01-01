@@ -31,15 +31,8 @@ function PopoverContent({
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
-        // `fixed` gives the popup viewport coordinates, not document coordinates.
-        //
-        // The Base UI default is `absolute`. For the first paint after it places the popup,
-        // Base UI puts the popup at the document origin, at top: -scrollY. On a scrolled page
-        // that position is far above the window. A child that measures itself in that frame
-        // finds itself off screen. cmdk scrolls its selected row into view when it mounts, and
-        // the browser then scrolls the document to reach that row. The page under the user
-        // jumps. Viewport coordinates have no such in-between state. The popup sits below its
-        // trigger from the first frame, so `scrollIntoView` stays inside the list.
+        // The default, `absolute`, puts the popup at the top of the document for its first paint. A child
+        // that scrolls itself into view then would scroll the page.
         positionMethod="fixed"
         className="isolate z-50"
       >

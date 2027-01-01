@@ -12,7 +12,6 @@ const badgeVariants = cva(
         secondary: "bg-muted text-muted-foreground",
         outline: "border-border text-muted-foreground",
         destructive: "bg-destructive/10 text-destructive",
-        unread: "bg-unread-count text-unread-count-foreground",
       },
     },
     defaultVariants: {

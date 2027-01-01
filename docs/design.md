@@ -81,8 +81,8 @@ The whole window is the macOS sidebar vibrancy, and the page is a tint over it, 
 It is on by default. Settings → Appearance → Transparent window turns it off, and then the page is
 opaque. `[data-transparent]` in `index.css` gives `--page-surface` an alpha.
 
-- **The window is one plane.** `app.tsx` paints `--page-surface` once, behind the toolbar, the page, the
-  panel and the status bar. No surface inside it fills with `bg-page-surface` again: on a translucent
+- **The window is one plane.** `app.tsx` paints `--page-surface` once, behind the toolbar, the page and
+  the status bar. No surface inside it fills with `bg-page-surface` again: on a translucent
   page a second coat doubles the tint and draws a darker box.
 - **A fade over scrolled content is a mask, not a gradient of the page fill.** A gradient from a
   translucent fill draws a darker band and still shows the content through it.
@@ -105,8 +105,8 @@ Not `shadow-edge`, which is an inset treatment for closing an in-page shape and 
 about depth; and `ring-foreground/10` rather than the card's `/5`, because a surface off the
 page has to hold its own outline against whatever is behind it. `popover`, `dropdown-menu`,
 `context-menu`, `select`, `tooltip` and `toast` are on it exactly. `dialog` takes the fill and the ring
-but no shadow, because its backdrop already separates it from the page. Nothing portalled reaches for
-`shadow-edge`.
+but no shadow, because its backdrop already separates it from the page. The surface itself never
+takes `shadow-edge`. A card inside a dialog does, because it sits on the dialog.
 
 **Nothing here is inverted.** A dark-on-light-theme tooltip is the one element in the app that
 contradicts the theme the user picked, and it is not special enough to earn that. The fill is
@@ -116,8 +116,8 @@ contradicts the theme the user picked, and it is not special enough to earn that
 
 Two tokens, and the difference between them is what the line is *for*. `--border` divides two
 surfaces; `--input` only marks where to type, on the same plane as the text around it, so it is
-the fainter of the two in both themes. A field's edge follows `--input`; anything that is a
-filled shape the eye has to *find* — the checkbox's 16px box, the switch's off track — takes
+the fainter of the two in both themes. `textarea.tsx` takes `--input` for its edge, and the one-line
+fields are closed by `shadow-edge`. Anything that is a filled shape the eye has to *find* — the checkbox's 16px box, the switch's off track — takes
 `--border` instead, because at that size the element is all edge and a field's faint line
 disappears. `--input` is also the fill behind a disabled field (`bg-input/50`), which follows it
 lighter.

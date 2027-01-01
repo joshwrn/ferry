@@ -63,6 +63,8 @@ const handleOnClick = () => {};
 
 - **Use `useMutation` for every call that changes something**
   - Any function that is async or has pending state that is a mutation needs to use `useMutation`.
+  - A mutation that fails shows its reason in a toast, from the `MutationCache` in `main.tsx`. Catch the
+    error yourself only to show it in a better place.
   - Never use onSuccess and onError, instead use try-catch blocks inside of the functions. Work
     that has to happen after the call — writing the cache, clearing the field — goes in the same
     function, after the `await`.

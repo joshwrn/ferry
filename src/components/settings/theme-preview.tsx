@@ -5,20 +5,9 @@ import { cn } from "@/lib/utils"
 
 // These colors are fixed. A preview draws a theme that the app is not in, so the tokens of the
 // current theme cannot draw it.
-const PREVIEW_COLORS: Record<
-  ResolvedTheme,
-  { page: string; bar: string; cover: string }
-> = {
-  light: {
-    page: "bg-neutral-50",
-    bar: "bg-neutral-300",
-    cover: "bg-neutral-300",
-  },
-  dark: {
-    page: "bg-neutral-900",
-    bar: "bg-neutral-700",
-    cover: "bg-neutral-700",
-  },
+const PREVIEW_COLORS: Record<ResolvedTheme, { page: string; shape: string }> = {
+  light: { page: "bg-neutral-50", shape: "bg-neutral-300" },
+  dark: { page: "bg-neutral-900", shape: "bg-neutral-700" },
 }
 
 const COVERS = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -30,7 +19,7 @@ const WindowPreview = ({
   theme: ResolvedTheme
   className?: string
 }): ReactElement => {
-  const { page, bar, cover } = PREVIEW_COLORS[theme]
+  const { page, shape } = PREVIEW_COLORS[theme]
 
   return (
     <span
@@ -40,10 +29,10 @@ const WindowPreview = ({
         className,
       )}
     >
-      <span className={cn("h-1 w-1/3 shrink-0 rounded-full", bar)} />
+      <span className={cn("h-1 w-1/3 shrink-0 rounded-full", shape)} />
       <span className="grid flex-1 grid-cols-4 grid-rows-2 gap-1.5">
         {COVERS.map((number) => (
-          <span key={number} className={cn("rounded-[2px]", cover)} />
+          <span key={number} className={cn("rounded-[2px]", shape)} />
         ))}
       </span>
     </span>

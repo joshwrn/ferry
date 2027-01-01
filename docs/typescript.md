@@ -59,50 +59,50 @@
 ### Good Variable Naming
 ```typescript
 // ✅ Good - Descriptive and clear
-const userAuthentication = authenticate(credentials);
-const filteredProducts = products.filter(product => product.isAvailable);
-const maximumRetryAttempts = 3;
+const userAuthentication = authenticate(credentials)
+const filteredProducts = products.filter(product => product.isAvailable)
+const maximumRetryAttempts = 3
 
 // ❌ Avoid - Unclear or abbreviated
-const auth = authenticate(credentials);
-const prods = products.filter(p => p.avail);
-const maxRetry = 3;
+const auth = authenticate(credentials)
+const prods = products.filter(p => p.avail)
+const maxRetry = 3
 ```
 
 ### Boolean Variables
 ```typescript
 // ✅ Good - Clear boolean conventions
-const isUserAuthenticated = checkAuthentication();
-const hasValidSubscription = validateSubscription();
-const shouldDisplayNotification = checkNotificationSettings();
-const canEditDocument = verifyPermissions();
+const isUserAuthenticated = checkAuthentication()
+const hasValidSubscription = validateSubscription()
+const shouldDisplayNotification = checkNotificationSettings()
+const canEditDocument = verifyPermissions()
 
 // ❌ Avoid - Poor boolean naming
-const authenticated = checkAuthentication();
-const subscription = validateSubscription();
-const notification = checkNotificationSettings();
-const disabled = !verifyPermissions();
+const authenticated = checkAuthentication()
+const subscription = validateSubscription()
+const notification = checkNotificationSettings()
+const disabled = !verifyPermissions()
 ```
 
 ### Arrow Functions
 ```typescript
 // ✅ Good - Arrow functions
 const calculateTotal = (items: Item[]): number => {
-  return items.reduce((sum, item) => sum + item.price, 0);
-};
+  return items.reduce((sum, item) => sum + item.price, 0)
+}
 
 const handleUserClick = (event: MouseEvent): void => {
-  event.preventDefault();
-  processUserAction(event);
-};
+  event.preventDefault()
+  processUserAction(event)
+}
 
 const UserProfile = ({ user }: { user: User }): ReactElement => (
   <div>{user.name}</div>
-);
+)
 
 // ❌ Avoid - Traditional functions (unless this binding needed)
 function calculateTotal(items: Item[]): number {
-  return items.reduce((sum, item) => sum + item.price, 0);
+  return items.reduce((sum, item) => sum + item.price, 0)
 }
 ```
 
@@ -111,30 +111,30 @@ The files in `components/ui` keep shadcn's `function` form.
 ### Control Flow & Conditionals
 ```typescript
 // ✅ Good - Simple, single ternary
-const label = isActive ? 'Active' : 'Inactive';
+const label = isActive ? "Active" : "Inactive"
 
 // ✅ Good - if/else for branching logic
-function resolveStatus(order: Order): Status {
-  if (order.isCancelled) return 'cancelled';
-  if (order.isShipped) return 'shipped';
-  if (order.isPaid) return 'processing';
-  return 'pending';
+const resolveStatus = (order: Order): Status => {
+  if (order.isCancelled) return "cancelled"
+  if (order.isShipped) return "shipped"
+  if (order.isPaid) return "processing"
+  return "pending"
 }
 
 // ✅ Good - extract into a named helper
-const discount = calculateDiscount(user, cart);
+const discount = calculateDiscount(user, cart)
 
 // ❌ Avoid - Nested ternary
 const status = order.isCancelled
-  ? 'cancelled'
+  ? "cancelled"
   : order.isShipped
-    ? 'shipped'
+    ? "shipped"
     : order.isPaid
-      ? 'processing'
-      : 'pending';
+      ? "processing"
+      : "pending"
 
 // ❌ Avoid - Complex ternary mixing multiple conditions
-const discount = user.isPremium && cart.total > 100 ? cart.total * 0.2 : user.isPremium ? cart.total * 0.1 : 0;
+const discount = user.isPremium && cart.total > 100 ? cart.total * 0.2 : user.isPremium ? cart.total * 0.1 : 0
 ```
 
 ## Comments
