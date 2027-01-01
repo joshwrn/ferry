@@ -1,6 +1,7 @@
-# Better Calibre
+# Ferry
 
-A Mac app that keeps EPUBs in an organised folder, edits them, and syncs them to KOReader on a Kindle.
+A Mac app that carries EPUBs between the Mac and KOReader on a Kindle. It keeps them in an organised folder, as
+calibre does, and edits their details and covers.
 It is built with Electron, Vite, React and TypeScript. There is no server, and it works without the internet.
 
 ```bash

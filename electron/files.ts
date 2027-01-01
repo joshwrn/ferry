@@ -24,7 +24,7 @@ const MAX_BYTES = 118
 export const inTemporaryFolder = async <TResult>(
   use: (folder: string) => Promise<TResult>,
 ): Promise<TResult> => {
-  const folder = await mkdtemp(path.join(tmpdir(), "better-calibre-"))
+  const folder = await mkdtemp(path.join(tmpdir(), "ferry-"))
   try {
     return await use(folder)
   } finally {

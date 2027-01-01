@@ -42,7 +42,7 @@ const createWindow = (settings: SettingsStore): void => {
     minWidth: 760,
     minHeight: 520,
     show: false,
-    title: "Better Calibre",
+    title: "Ferry",
     titleBarStyle: "hiddenInset",
     // The toolbar (`components/toolbar.tsx`) leaves room for the lights, and its buttons have their middle at 28px.
     trafficLightPosition: { x: 18, y: 21 },
