@@ -1,13 +1,18 @@
 import { useState } from "react"
-import { useQuery, type UseQueryResult } from "@tanstack/react-query"
-import type { Book } from "@shared/domain"
+import { useQueries, type UseQueryResult } from "@tanstack/react-query"
+import {
+  LOOK_UP_WAYS,
+  type Book,
+  type FoundCover,
+  type FoundDetails,
+} from "@shared/domain"
 
 import {
   valuesOf,
   type Changes,
   type DetailsValues,
 } from "@/lib/details-values"
-import { dataAddressOf, type CoverOption } from "@/lib/found-covers"
+import type { Search } from "@/lib/found-covers"
 import { languageName } from "@/lib/languages"
 
 type Field = {
@@ -60,39 +65,67 @@ const compare = (now: DetailsValues, found: DetailsValues): Finding[] =>
     values: Object.fromEntries(names.map((name) => [name, found[name]])),
   })).filter(({ now, found }) => found !== "" && found !== now)
 
-const calibreOption = async (
-  { coverType }: Book,
-  cover: Uint8Array | null,
-): Promise<CoverOption | null> =>
-  cover &&
-  coverType && {
-    id: "calibre",
-    source: "calibre",
-    preview: await dataAddressOf(cover),
-    picture: new File([new Uint8Array(cover)], "cover"),
-    isSure: true,
-  }
-
-export type Findings = {
-  details: Finding[]
-  cover: CoverOption | null
+/** An edition that a search found. */
+export type Match = {
+  id: string
+  title: string
+  authors: string
+  /** What tells it from another edition of the same book. */
+  edition: string
+  findings: Finding[]
+  cover: FoundCover | null
 }
 
-/** Searches for a book on the internet. Null when there is none like it. */
-export const useFindings = (book: Book): UseQueryResult<Findings | null> =>
-  useQuery({
-    queryKey: ["findings", book.id],
-    queryFn: async ({ signal }) => {
-      signal.addEventListener("abort", () => void window.api.stop("lookUp"))
-      const found = await window.api.lookUp(book.id)
-      if (!found) return null
-      return {
-        details: compare(valuesOf(book), valuesOf(found)),
-        cover: await calibreOption(book, found.cover),
-      }
+const readMatch = (now: DetailsValues, found: FoundDetails): Match => {
+  const values = valuesOf(found)
+  const { title, authors, publisher, year, language } = values
+  return {
+    id: found.id,
+    title: title || "No title",
+    authors,
+    // The publisher goes last, because a long one is cut off.
+    edition: [year, language && languageName(language), publisher]
+      .filter(Boolean)
+      .join(" · "),
+    findings: compare(now, values),
+    cover: found.cover,
+  }
+}
+
+/** The match by the ISBN goes first, whenever it comes. */
+const withoutDoubles = (ways: UseQueryResult<Match[]>[]): Search<Match> => {
+  const matches = ways.flatMap(({ data }) => data ?? [])
+  return {
+    results: matches.filter(
+      ({ id }, index) =>
+        matches.findIndex((match) => match.id === id) === index,
+    ),
+    isFetching: ways.some(({ isFetching }) => isFetching),
+    error:
+      matches.length === 0
+        ? (ways.find(({ isError }) => isError)?.error ?? null)
+        : null,
+    retry: () => {
+      for (const way of ways) if (way.isError) void way.refetch()
     },
-    // Each time the user asks is a new search.
-    gcTime: 0,
+  }
+}
+
+/** Searches for a book on the internet. */
+export const useMatches = (book: Book): Search<Match> =>
+  useQueries({
+    queries: LOOK_UP_WAYS.map((way) => ({
+      queryKey: ["matches", book.id, way],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        signal.addEventListener("abort", () => void window.api.stop("lookUp"))
+        const found = await window.api.lookUp(book.id, way)
+        return found.map((each) => readMatch(valuesOf(book), each))
+      },
+      enabled: way === "title" || book.details.isbn !== null,
+      // Each time the user asks is a new search.
+      gcTime: 0,
+    })),
+    combine: withoutDoubles,
   })
 
 /** Whether a search found a book with another title by somebody else. */

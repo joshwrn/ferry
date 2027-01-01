@@ -1,11 +1,13 @@
 import type {
   Activity,
   AddResult,
+  CoverSite,
   Edit,
   FillInResult,
   FolderOffer,
   FoundCover,
   FoundDetails,
+  LookUpWay,
   SendResult,
   Setup,
   Shelf,
@@ -35,12 +37,12 @@ export type Requests = {
   addDropped: (files: File[]) => Promise<AddResult>
   /** Writes an edit into the book itself. */
   updateBook: (id: number, edit: Edit) => Promise<void>
-  /** Gets a picture from a website: one that the user dropped, or one that `findCovers` found. */
+  /** Gets a picture from a website: one that the user dropped, or one that a search found. */
   downloadPicture: (address: string) => Promise<Uint8Array>
-  /** Searches for a book on the internet. Null when there is none like it. */
-  lookUp: (id: number) => Promise<FoundDetails | null>
-  /** Searches for covers of a book on the internet. */
-  findCovers: (id: number) => Promise<FoundCover[]>
+  /** Searches for a book on the internet, and gives the best match first. */
+  lookUp: (id: number, way: LookUpWay) => Promise<FoundDetails[]>
+  /** Searches one website for covers of a book. */
+  findCovers: (id: number, site: CoverSite) => Promise<FoundCover[]>
   /** Searches for books one after another, and adds what they do not have. */
   fillIn: (ids: number[]) => Promise<FillInResult>
   trashBooks: (ids: number[]) => Promise<void>

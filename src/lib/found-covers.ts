@@ -1,50 +1,55 @@
-import { useQuery, type UseQueryResult } from "@tanstack/react-query"
-import type { Book, FoundCover } from "@shared/domain"
+import {
+  useQueries,
+  useQuery,
+  type UseQueryResult,
+} from "@tanstack/react-query"
+import { COVER_SITES, type Book, type FoundCover } from "@shared/domain"
 
-import type { Picture } from "@/lib/fit-cover"
-
-/** A cover that the user can choose. */
-export type CoverOption = {
-  id: string
-  source: string
-  /** The address of a small picture on a website, or the picture itself as a `data:` address. */
-  preview: string
-  picture: Picture
-  /** It is of this book, and not only of one like it. */
-  isSure: boolean
+/** What several searches for the same thing have found so far. */
+export type Search<TResult> = {
+  results: TResult[]
+  isFetching: boolean
+  /** Null while one of them has found something, or still can. */
+  error: Error | null
+  retry: () => void
 }
 
-const websiteOption = ({
-  source,
-  preview,
-  address,
-  isSure,
-}: FoundCover): CoverOption => ({
-  id: address,
-  source,
-  preview,
-  // The small one is better than nothing.
-  picture: [address, preview],
-  isSure,
+/** What came first stays first, so that nothing moves away from under the pointer. */
+const inOrderOfArrival = (
+  sites: UseQueryResult<FoundCover[]>[],
+): Search<FoundCover> => ({
+  results: sites
+    .toSorted((a, b) => a.dataUpdatedAt - b.dataUpdatedAt)
+    .flatMap(({ data }) => data ?? []),
+  isFetching: sites.some(({ isFetching }) => isFetching),
+  error: sites.every(({ isError }) => isError)
+    ? (sites[0]?.error ?? null)
+    : null,
+  retry: () => {
+    for (const site of sites) if (site.isError) void site.refetch()
+  },
 })
 
 /** Searches for covers of a book on the internet. */
-export const useFoundCovers = (book: Book): UseQueryResult<CoverOption[]> =>
-  useQuery({
-    queryKey: ["found-covers", book.id],
-    queryFn: async ({ signal }) => {
-      const covers = await window.api.findCovers(book.id)
-      // Reading the signal also lets a closed dialog drop the search. The user may now put the title right.
-      signal.throwIfAborted()
-      return covers.map(websiteOption)
-    },
-    // A book that can have no other cover needs no search.
-    enabled: book.coverType !== null,
-    // Each time the user asks is a new search.
-    gcTime: 0,
+export const useFoundCovers = (book: Book): Search<FoundCover> =>
+  useQueries({
+    queries: COVER_SITES.map((site) => ({
+      queryKey: ["found-covers", book.id, site],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const covers = await window.api.findCovers(book.id, site)
+        // Reading the signal also lets a closed dialog drop the search. The user may now put the title right.
+        signal.throwIfAborted()
+        return covers
+      },
+      // A book that can have no other cover needs no search.
+      enabled: book.coverType !== null,
+      // Each time the user asks is a new search.
+      gcTime: 0,
+    })),
+    combine: inOrderOfArrival,
   })
 
-export const dataAddressOf = (picture: Uint8Array): Promise<string> =>
+const dataAddressOf = (picture: Uint8Array): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as string)
@@ -55,25 +60,20 @@ export const dataAddressOf = (picture: Uint8Array): Promise<string> =>
   })
 
 /** What an `img` can show for a picture on a website. The page itself reaches no network. */
-export const usePreview = (preview: string): UseQueryResult<string> =>
+export const usePreview = (address: string): UseQueryResult<string> =>
   useQuery({
-    queryKey: ["preview", preview],
+    queryKey: ["preview", address],
     queryFn: async () =>
-      preview.startsWith("data:")
-        ? preview
-        : dataAddressOf(await window.api.downloadPicture(preview)),
+      dataAddressOf(await window.api.downloadPicture(address)),
     retry: 1,
     staleTime: Infinity,
   })
 
-/** The small and the large picture of a cover, each when it is downloaded. Without a large one when there is
- * only one. */
+/** The small and the large picture of a cover, each when it is downloaded. */
 export const useCoverPictures = ({
   preview,
-  picture,
-}: CoverOption): { small?: string; large?: string } => {
-  const address = picture instanceof File ? preview : (picture[0] ?? preview)
-  const small = usePreview(preview).data
-  const large = usePreview(address).data
-  return { small, large: address === preview ? undefined : large }
-}
+  address,
+}: FoundCover): { small: string | undefined; large: string | undefined } => ({
+  small: usePreview(preview).data,
+  large: usePreview(address).data,
+})

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import type { FoundCover } from "../shared/domain.ts"
+import type { CoverSite, FoundCover } from "../shared/domain.ts"
 import { withoutUnknown, type LookUpQuery } from "./calibre.ts"
 import { bestFirst, searchTitle } from "./same-book.ts"
 import type { Fetch } from "./picture.ts"
@@ -137,8 +137,14 @@ const askOpenLibrary = async (
   return covers.flat()
 }
 
-/** Searches Apple Books and Open Library for covers of a book. Fails only when neither answers. */
+const SITES: Record<
+  CoverSite,
+  (query: CoverQuery, ask: Ask) => Promise<FoundCover[]>
+> = { appleBooks: askApple, openLibrary: askOpenLibrary }
+
+/** Searches one website for covers of a book. */
 export const findCovers = async (
+  site: CoverSite,
   { title, authors }: CoverQuery,
   fetchFromWeb: Fetch,
 ): Promise<FoundCover[]> => {
@@ -152,11 +158,11 @@ export const findCovers = async (
     return response.json()
   }
   const query = { title, authors: withoutUnknown(authors) }
-  const sites = await answersTo(
-    [askApple(query, ask), askOpenLibrary(query, ask)],
-    "Apple Books and Open Library do not answer. Check your internet connection, or try again later.",
-  )
-  return sites.flatMap((covers) =>
-    withoutDoubles(covers).slice(0, MAX_PER_SITE),
-  )
+  const covers = await SITES[site](query, ask).catch((error: unknown) => {
+    console.error(error)
+    throw new Error(
+      "Apple Books and Open Library do not answer. Check your internet connection, or try again later.",
+    )
+  })
+  return withoutDoubles(covers).slice(0, MAX_PER_SITE)
 }

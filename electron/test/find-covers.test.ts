@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { COVER_SITES, type CoverSite } from "../../shared/domain.ts"
 import { findCovers } from "../find-covers.ts"
 import { bestFirst } from "../same-book.ts"
 
@@ -42,8 +43,12 @@ const WEB = {
     entries: [{ covers: [7, 8] }, { covers: [-1] }, {}, { covers: [7] }],
   },
 }
-const addresses = async (answers: Record<string, unknown>) =>
-  (await findCovers(EMMA, web(answers))).map(({ address }) => address)
+const addresses = async (site: CoverSite, answers: Record<string, unknown>) =>
+  (await findCovers(site, EMMA, web(answers))).map(({ address }) => address)
+const everywhere = async (answers: Record<string, unknown>) => [
+  ...(await addresses("appleBooks", answers)),
+  ...(await addresses("openLibrary", answers)),
+]
 
 const FROM_APPLE = ["a", "b", "c"].map(
   (name) => `https://apple.test/${name}.png/1600x2400bb.jpg`,
@@ -54,12 +59,16 @@ const FROM_OPEN_LIBRARY = [
 
 describe("Searching for covers", () => {
   it("gives each cover of this book once, and none of another book", async () => {
-    expect(await addresses(WEB)).toEqual([...FROM_APPLE, ...FROM_OPEN_LIBRARY])
+    expect(await everywhere(WEB)).toEqual([...FROM_APPLE, ...FROM_OPEN_LIBRARY])
   })
 
   it("sends the title and the first author, without cookies", async () => {
     const fetched = web(WEB)
-    await findCovers({ ...EMMA, authors: ["Jane Austen", "X"] }, fetched)
+    await findCovers(
+      "appleBooks",
+      { ...EMMA, authors: ["Jane Austen", "X"] },
+      fetched,
+    )
 
     expect(fetched).toHaveBeenCalledWith(
       expect.stringContaining("term=Emma+Jane+Austen&"),
@@ -67,26 +76,27 @@ describe("Searching for covers", () => {
     )
   })
 
-  it("goes on without a site that does not answer", async () => {
+  it("goes on without a store that does not answer", async () => {
     const away = new Error("No answer.")
-    expect(await addresses({ ...WEB, "search.json": away })).toEqual(FROM_APPLE)
     expect(
-      await addresses({ ...WEB, "country=us": away, "country=gb": away }),
-    ).toEqual(FROM_OPEN_LIBRARY)
-    expect(await addresses({ ...WEB, "country=gb": away })).toEqual([
-      ...FROM_APPLE.slice(0, 2),
-      ...FROM_OPEN_LIBRARY,
-    ])
+      await addresses("appleBooks", { ...WEB, "country=gb": away }),
+    ).toEqual(FROM_APPLE.slice(0, 2))
   })
 
-  it("fails when no site answers", async () => {
-    await expect(addresses({})).rejects.toThrow("do not answer")
+  it.each(COVER_SITES)("fails when %s does not answer", async (site) => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {})
+    await expect(addresses(site, {})).rejects.toThrow("do not answer")
   })
 
   it("sends nothing else of the book", async () => {
     const fetched = web(WEB)
     const query = { title: "Emma", authors: ["Jane Austen", "Secondname"] }
-    await findCovers({ ...query, ...{ isbn: "9780141439587" } }, fetched)
+    for (const site of COVER_SITES)
+      await findCovers(
+        site,
+        { ...query, ...{ isbn: "9780141439587" } },
+        fetched,
+      )
 
     for (const [address] of fetched.mock.calls)
       expect(address).not.toMatch(/9780141439587|Secondname/)
@@ -96,7 +106,7 @@ describe("Searching for covers", () => {
     const { results } = WEB["country=us"]
     const { docs } = WEB["search.json"]
     expect(
-      await addresses({
+      await everywhere({
         ...WEB,
         "country=us": {
           results: [{ trackName: "Emma", artworkUrl100: null }, ...results],
@@ -111,7 +121,7 @@ describe("Searching for covers", () => {
   it("keeps the covers of one work when another does not answer", async () => {
     const [emma] = WEB["search.json"].docs
     expect(
-      await addresses({
+      await everywhere({
         ...WEB,
         "search.json": { docs: [{ ...emma, key: "/works/OL9W" }, emma] },
       }),

@@ -19,6 +19,7 @@ const EMMA = makeBook(1, "Emma", {
 const DUNE = makeBook(2, "Dune", { description: "<p>Sand</p>", tags: ["Sand"] })
 
 const FOUND: FoundDetails = {
+  id: "first",
   details: {
     title: "Emma (Annotated)",
     authors: ["Jane Austen"],
@@ -29,12 +30,17 @@ const FOUND: FoundDetails = {
     language: "en",
     tags: ["Romance"],
   },
-  cover: new Uint8Array([1]),
+  cover: {
+    source: "Google",
+    preview: "https://google.test/first/small",
+    address: "https://google.test/first/large",
+    isSure: true,
+  },
 }
 
 const open = async (parts: Partial<Shelf> = {}) => {
   const main = await openApp(makeShelf({ books: [EMMA, DUNE], ...parts }))
-  main.api.lookUp.mockResolvedValue(FOUND)
+  main.api.lookUp.mockResolvedValue([FOUND])
   return main
 }
 const startFromMenu = async (
@@ -57,7 +63,7 @@ describe("Looking up a book", () => {
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
 
-    expect(main.api.lookUp).toHaveBeenCalledExactlyOnceWith(1)
+    expect(main.api.lookUp).toHaveBeenCalledExactlyOnceWith(1, "title")
     for (const name of ["series", "description", "year", "language"])
       expect(box(name)).toBeChecked()
     for (const name of ["title", "publisher"])
@@ -107,11 +113,11 @@ describe("Looking up a book", () => {
     await waitFor(() => expect(main.api.lookUp).toHaveBeenCalledOnce())
   })
 
-  it.each<[string, FoundDetails | null, RegExp]>([
-    ["nothing is found", null, /^Nothing found/],
+  it.each<[string, FoundDetails[], RegExp]>([
+    ["nothing is found", [], /^Nothing found/],
     [
       "nothing is new",
-      { details: EMMA.details, cover: null },
+      [{ id: "same", details: EMMA.details, cover: null }],
       /^Nothing new found/,
     ],
   ])("says so when %s", async (_what, found, text) => {
@@ -200,13 +206,15 @@ describe("Looking up a book", () => {
 
   it("ticks nothing when it found another book", async () => {
     const main = await open()
-    main.api.lookUp.mockResolvedValueOnce({
-      ...FOUND,
-      details: { ...FOUND.details, title: "It", authors: ["Stephen King"] },
-    })
+    main.api.lookUp.mockResolvedValueOnce([
+      {
+        ...FOUND,
+        details: { ...FOUND.details, title: "It", authors: ["Stephen King"] },
+      },
+    ])
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("It")
-    expect(within(dialog()).queryByRole("radio")).toBeNull()
+    await screen.findByText("No covers found.")
 
     for (const each of within(dialog()).getAllByRole("checkbox"))
       expect(each).not.toBeChecked()
@@ -220,6 +228,141 @@ describe("Looking up a book", () => {
     expect(
       await screen.findByRole("menuitem", { name: /needs calibre/ }),
     ).toHaveAttribute("aria-disabled", "true")
+  })
+})
+
+describe("Choosing another match", () => {
+  const SECOND: FoundDetails = {
+    id: "second",
+    details: {
+      ...FOUND.details,
+      title: "Emma: A Novel",
+      publisher: "Knopf",
+      year: "2007",
+    },
+    cover: {
+      source: "Google",
+      preview: "https://google.test/second/small",
+      address: "https://google.test/second/large",
+      isSure: true,
+    },
+  }
+  const pick = async (
+    { user }: Awaited<ReturnType<typeof open>>,
+    name: RegExp,
+  ): Promise<void> => {
+    await user.click(await screen.findByRole("button", { name: /other/ }))
+    await user.click(await screen.findByRole("menuitemradio", { name }))
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
+  }
+
+  it("shows the first, and takes the details of the one that is picked", async () => {
+    const main = await open()
+    main.api.lookUp.mockResolvedValue([FOUND, SECOND])
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    expect(screen.getByRole("button", { name: "1 other" })).toBeVisible()
+    await main.user.click(box("publisher"))
+    await pick(main, /2007 · English · Knopf/)
+
+    expect(within(dialog()).getByText("Emma: A Novel")).toBeVisible()
+    expect(within(dialog()).queryByText("Emma (Annotated)")).toBeNull()
+    expect(box("publisher")).toBeChecked()
+    await main.user.click(
+      within(dialog()).getByRole("button", { name: /^Use/ }),
+    )
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(screen.getByRole("textbox", { name: "Publisher" })).toHaveValue(
+      "Knopf",
+    )
+    expect(screen.getByRole("textbox", { name: "Year" })).toHaveValue("2007")
+  })
+
+  it("puts the cover of the picked one first", async () => {
+    const main = await open({ books: [{ ...EMMA, coverKey: "k" }, DUNE] })
+    main.api.lookUp.mockResolvedValue([FOUND, SECOND])
+    main.api.findCovers.mockImplementation(async (_id, site) =>
+      site === "appleBooks"
+        ? [
+            {
+              source: "Apple Books",
+              preview: "https://apple.test/1/small",
+              address: "https://apple.test/1/large",
+              isSure: true,
+            },
+          ]
+        : [],
+    )
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    await pick(main, /Knopf/)
+
+    const [now, first] = within(dialog()).getAllByRole("radio")
+    expect(now).toBeChecked()
+    expect(first).toHaveAccessibleName("Cover 1, from Google")
+  })
+
+  it("can pick from others when the first has nothing new", async () => {
+    const main = await open()
+    main.api.lookUp.mockResolvedValue([
+      { id: "same", details: EMMA.details, cover: null },
+      SECOND,
+    ])
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText(/^Nothing new found/)
+    await pick(main, /Knopf/)
+
+    expect(within(dialog()).getByText("Emma: A Novel")).toBeVisible()
+  })
+
+  it("trusts the user with a book that seems to be another one", async () => {
+    const main = await open()
+    const other = { title: "It", authors: ["Stephen King"] }
+    main.api.lookUp.mockResolvedValue([
+      FOUND,
+      { ...SECOND, details: { ...SECOND.details, ...other } },
+    ])
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    await pick(main, /Stephen King/)
+
+    expect(box("year")).toBeChecked()
+    expect(box("title")).not.toBeChecked()
+  })
+
+  it("shows the one with the same ISBN while it searches for others", async () => {
+    const isbn = "9780143107712"
+    const main = await open({
+      books: [{ ...EMMA, details: { ...EMMA.details, isbn } }, DUNE],
+    })
+    const others = Promise.withResolvers<FoundDetails[]>()
+    main.api.lookUp.mockImplementation((_id, way) =>
+      way === "isbn" ? Promise.resolve([FOUND]) : others.promise,
+    )
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    expect(screen.getByText("Searching for others…")).toBeVisible()
+    await act(async () => others.resolve([SECOND, FOUND]))
+
+    expect(await screen.findByRole("button", { name: "1 other" })).toBeVisible()
+    expect(within(dialog()).getByText("Emma (Annotated)")).toBeVisible()
+  })
+
+  it("is no error when only the search for others fails", async () => {
+    const main = await open({
+      books: [{ ...EMMA, details: { ...EMMA.details, isbn: "1" } }, DUNE],
+    })
+    main.api.lookUp.mockImplementation(async (_id, way) => {
+      if (way === "isbn") return [FOUND]
+      throw new Error("No internet.")
+    })
+    await startFromMenu(main, /^Look up details/)
+
+    expect(await screen.findByText("Emma (Annotated)")).toBeVisible()
+    await waitFor(() =>
+      expect(screen.queryByText("Searching for others…")).toBeNull(),
+    )
+    expect(screen.queryByText("No internet.")).toBeNull()
   })
 })
 
@@ -240,7 +383,9 @@ describe("Choosing a cover", () => {
   }
   const openCovers = async (coverKey: string | null = "k") => {
     const main = await open({ books: [{ ...EMMA, coverKey }, DUNE] })
-    main.api.findCovers.mockResolvedValue(COVERS)
+    main.api.findCovers.mockImplementation(async (_id, site) =>
+      site === "appleBooks" ? COVERS : [],
+    )
     return main
   }
 
@@ -268,10 +413,12 @@ describe("Choosing a cover", () => {
   it("shows the details while it still searches for covers, and counts what is taken", async () => {
     const main = await openCovers()
     const covers = Promise.withResolvers<FoundCover[]>()
-    main.api.findCovers.mockReturnValue(covers.promise)
+    main.api.findCovers.mockImplementation((_id, site) =>
+      site === "appleBooks" ? covers.promise : Promise.resolve([]),
+    )
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
-    expect(within(dialog()).queryByRole("radio")).toBeNull()
+    expect(within(dialog()).getByText("Searching for covers…")).toBeTruthy()
     await act(async () => covers.resolve(COVERS))
     await within(dialog()).findByRole("radio", { name: /^Cover 1,/ })
     const button = (): HTMLElement =>
@@ -334,14 +481,37 @@ describe("Choosing a cover", () => {
     expect(main.api.downloadPicture).toHaveBeenLastCalledWith(cover(3).address)
   })
 
-  it("shows every cover, and the one that calibre found last", async () => {
+  it("shows what one site found while another is slow, and adds the rest at the end", async () => {
+    const main = await openCovers()
+    const slow = Promise.withResolvers<FoundCover[]>()
+    main.api.lookUp.mockReturnValue(new Promise(() => {}))
+    main.api.findCovers.mockImplementation(async (_id, site) =>
+      site === "openLibrary"
+        ? [{ ...cover(30), source: "Open Library" }]
+        : slow.promise,
+    )
+    await startFromMenu(main, /^Look up details/)
+    await within(dialog()).findByRole("radio", { name: /^Cover 1,/ })
+    expect(within(dialog()).getByText("Searching for covers…")).toBeTruthy()
+    // So that the second one is later.
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await act(async () => slow.resolve(COVERS))
+
+    await waitFor(() => expect(choices()).toHaveLength(22))
+    expect(choice(/^Cover 1,/)).toHaveAccessibleName(
+      "Cover 1, from Open Library",
+    )
+    expect(screen.queryByText("Searching for covers…")).toBeNull()
+  })
+
+  it("shows every cover, and the one of the match last", async () => {
     const main = await openCovers()
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
 
     // With the one that the book has.
     await waitFor(() => expect(choices()).toHaveLength(22))
-    expect(choices().at(-1)).toHaveAccessibleName("Cover 21, from calibre")
+    expect(choices().at(-1)).toHaveAccessibleName("Cover 21, from Google")
   })
 
   it("does not search for a book that can have no other cover", async () => {
@@ -357,7 +527,9 @@ describe("Choosing a cover", () => {
     const main = await open({
       books: [makeBook(1, "Emma", { description: "x" }), DUNE],
     })
-    main.api.findCovers.mockResolvedValue(COVERS)
+    main.api.findCovers.mockImplementation(async (_id, site) =>
+      site === "appleBooks" ? COVERS : [],
+    )
     await startFromMenu(main, /^Look up details/)
     await main.user.click(
       await within(dialog()).findByRole("radio", { name: /^Cover 3,/ }),
@@ -379,8 +551,10 @@ describe("Choosing a cover", () => {
 
   it("can be searched for again", async () => {
     const main = await openCovers()
-    main.api.findCovers.mockRejectedValueOnce(new Error("No answer."))
-    main.api.lookUp.mockResolvedValue({ ...FOUND, cover: null })
+    main.api.findCovers
+      .mockRejectedValueOnce(new Error("No answer."))
+      .mockRejectedValueOnce(new Error("No answer."))
+    main.api.lookUp.mockResolvedValue([{ ...FOUND, cover: null }])
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
     await main.user.click(
@@ -391,24 +565,26 @@ describe("Choosing a cover", () => {
     expect(main.api.lookUp).toHaveBeenCalledOnce()
   })
 
-  it("keeps the one that calibre found while it searches again", async () => {
+  it("keeps the one of the match while it searches again", async () => {
     const main = await openCovers()
-    main.api.findCovers.mockRejectedValueOnce(new Error("No answer."))
+    main.api.findCovers
+      .mockRejectedValueOnce(new Error("No answer."))
+      .mockRejectedValueOnce(new Error("No answer."))
     await startFromMenu(main, /^Look up details/)
     await main.user.click(
-      await within(dialog()).findByRole("radio", { name: /from calibre$/ }),
+      await within(dialog()).findByRole("radio", { name: /from Google$/ }),
     )
     main.api.findCovers.mockReturnValue(new Promise(() => {}))
     await main.user.click(screen.getByRole("button", { name: "Try again" }))
-    await waitFor(() => expect(main.api.findCovers).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(main.api.findCovers).toHaveBeenCalledTimes(4))
     await act(async () => {})
 
-    expect(choice(/from calibre$/)).toBeChecked()
+    expect(choice(/from Google$/)).toBeChecked()
   })
 
   it("shows the details when no site has an answer", async () => {
     const main = await open()
-    main.api.lookUp.mockResolvedValue({ ...FOUND, cover: null })
+    main.api.lookUp.mockResolvedValue([{ ...FOUND, cover: null }])
     main.api.findCovers.mockRejectedValue(new Error("No answer."))
     await startFromMenu(main, /^Look up details/)
 
