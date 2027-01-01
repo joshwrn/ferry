@@ -145,7 +145,8 @@ const LookUpContent = ({
         </DialogTitle>
         {hasFindings && (
           <DialogDescription>
-            From Google and Open Library. It is often another edition.
+            From Google and Open Library. What they find is often another
+            edition.
           </DialogDescription>
         )}
       </DialogHeader>

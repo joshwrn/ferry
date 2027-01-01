@@ -31,9 +31,8 @@ It is an Electron rule, not a CSS standard — a browser ignores it, so it belon
 and nowhere else. It changes shape only, so the concentric rule above is
 unaffected. Three things were checked in a window rather than assumed to follow the curve: the
 fill, the border, and the clip of an `overflow-hidden` child. Electron's documentation adds the
-outline and the shadow, which is what "Edges" below draws with. `rounded-full` is left alone —
-smoothing backs off when the element is too small for the value it is given — so pills stay
-capsules and circles stay circles.
+outline and the shadow, which is what "Edges" below draws with. `rounded-full` is the one
+exception, and `index.css` turns the smoothing off for it: on a wide pill the curve pinches the ends.
 
 The **window's own** corners are not this. macOS draws the frame of a standard window and picks its
 radius.
@@ -45,7 +44,7 @@ radius.
   The toolbar, a page, a panel and a dialog each have one blue button at most.
 - **A button is a pill** (`rounded-full`), and so is the search field. The fields of a form keep
   `rounded-lg`, because a pill does not suit a field with several lines.
-- **Both are flat.** A button has a fill. A field has a border, and on dark a fill too. Neither has a shadow.
+- **Both are flat.** A button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
 
 ## Edges
 
