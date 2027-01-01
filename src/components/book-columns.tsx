@@ -1,12 +1,13 @@
+import type { ReactElement } from "react"
 import {
   createColumnHelper,
   createSortedRowModel,
+  metaHelper,
   rowSortingFeature,
   sortFn_basic,
   tableFeatures,
   useTable,
   type ReactTable,
-  type Row,
 } from "@tanstack/react-table"
 import type { Book } from "@shared/domain"
 
@@ -16,25 +17,32 @@ import { progressText } from "@/lib/describe-reading"
 import { BookCover } from "@/components/book-cover"
 import { BookMarks } from "@/components/book-marks"
 
-type BookRow = Pick<Row<object, Book>, "original">
-
-/** Sorting is all that the table does. The search and the selection are also for the covers, and they
- * are in `arrange.ts` and `selection.ts`. */
+/** The selection is not a feature of the table. `selection.ts` holds it, and a second copy here could
+ * differ from it. */
 const features = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
-  sortFns: {
-    author: (a: BookRow, b: BookRow) => compareAuthors(a.original, b.original),
-    title: (a: BookRow, b: BookRow) => compareTitles(a.original, b.original),
-    moment: sortFn_basic,
-  },
-  columnMeta: {} as {
-    className?: string
-    isAtEnd?: boolean
-  },
+  columnMeta: metaHelper<{ className?: string; isAtEnd?: boolean }>(),
 })
 
 export type BookTableModel = ReactTable<typeof features, Book>
+
+/** A text in Arabic or Hebrew is cut at its own end. */
+const CutText = ({
+  text,
+  hasTooltip = false,
+}: {
+  text: string | undefined
+  hasTooltip?: boolean
+}): ReactElement => (
+  <span
+    dir="auto"
+    title={hasTooltip ? text : undefined}
+    className="block truncate text-left"
+  >
+    {text}
+  </span>
+)
 
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
 
@@ -53,20 +61,16 @@ const columns = column.columns([
   column.accessor("name", {
     id: "title",
     header: "Title",
-    cell: ({ getValue }) => (
-      <span dir="auto" title={getValue()} className="block truncate text-left">
-        {getValue()}
-      </span>
-    ),
-    sortFn: "title",
+    cell: ({ getValue }) => <CutText text={getValue()} hasTooltip />,
+    sortFn: (a, b) => compareTitles(a.original, b.original),
     sortDescFirst: STARTS_DESCENDING.title,
     meta: { className: "font-medium text-foreground" },
   }),
-  // A book without an author is last in both directions, and so is one that was never read.
   column.accessor(({ details }) => details.authors.join(", ") || undefined, {
     id: "author",
     header: "Author",
-    sortFn: "author",
+    cell: ({ getValue }) => <CutText text={getValue()} />,
+    sortFn: (a, b) => compareAuthors(a.original, b.original),
     sortDescFirst: STARTS_DESCENDING.author,
     sortUndefined: "last",
     meta: {
@@ -80,6 +84,7 @@ const columns = column.columns([
     {
       id: "series",
       header: "Series",
+      cell: ({ getValue }) => <CutText text={getValue()} />,
       enableSorting: false,
       meta: {
         className:
@@ -91,7 +96,7 @@ const columns = column.columns([
     id: "added",
     header: "Added",
     cell: ({ getValue }) => DATE.format(getValue()),
-    sortFn: "moment",
+    sortFn: sortFn_basic,
     sortDescFirst: STARTS_DESCENDING.added,
     meta: { className: "hidden w-30 @2xl:table-cell", isAtEnd: true },
   }),
@@ -100,7 +105,7 @@ const columns = column.columns([
     header: "Read",
     cell: ({ row: { original } }) =>
       original.reading && progressText(original.reading),
-    sortFn: "moment",
+    sortFn: sortFn_basic,
     sortDescFirst: STARTS_DESCENDING.read,
     sortUndefined: "last",
     meta: { className: "w-23", isAtEnd: true },

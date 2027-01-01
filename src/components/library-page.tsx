@@ -76,10 +76,10 @@ export const LibraryPage = ({
   const { books, kindle } = shelf
   const [view, setView] = useStoredChoice("view", VIEWS, "grid")
   const showAs = (next: View): void => {
-    const hadFocus = document.activeElement?.closest("[data-book]")
+    const focused = document.activeElement
     flushSync(() => setView(next))
-    // The focused book went with the other view, and the keys need it.
-    if (hadFocus)
+    // A book or the title of a column goes with its view, and the keys would have nowhere to go.
+    if (!focused?.isConnected)
       document
         .querySelector<HTMLElement>('[data-book][tabindex="0"]')
         ?.focus({ preventScroll: true })

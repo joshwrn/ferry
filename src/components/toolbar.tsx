@@ -35,7 +35,6 @@ const SORT_LABELS: Record<Sort, string> = {
   read: "Recently read",
 }
 
-/** Only a click on the title of a column turns an order around. */
 const REVERSED_LABELS: Record<Sort, string> = {
   author: "Author, Z–A",
   title: "Title, Z–A",

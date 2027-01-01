@@ -4,7 +4,7 @@ import type { SortingState } from "@tanstack/react-table"
 
 export const SORTS = ["author", "title", "added", "read"] as const
 
-/** What the books are sorted by. Each is also the id of a column. */
+/** Each is also the id of a column. */
 export type Sort = (typeof SORTS)[number]
 
 export type Order = { sort: Sort; isReversed: boolean }

@@ -63,8 +63,7 @@ const arrivalStyle = (arrival: number): CSSProperties => ({
   "--stagger": `${Math.min(arrival, MAX_STAGGER) * 40}ms`,
 })
 
-/** A screen reader does not go inside an option, and reads a row by its name. So the marks and the reading
- * are said here. */
+/** A screen reader does not go inside an option, and reads a row by its name. */
 const spokenNameOf = (book: Book): string =>
   [
     book.name,
@@ -108,7 +107,7 @@ export const BookList = ({
   onTrash: (() => void) | null
 }): ReactElement => {
   const scroller = useRef<HTMLDivElement>(null)
-  const list = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLDivElement>(null)
   const arrivals = new Map(
     books
       .filter(({ id }) => freshIds.has(id))
@@ -193,7 +192,7 @@ export const BookList = ({
         ref={scroller}
         className="fade-top @container min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-8"
         onClick={({ target, currentTarget }) => {
-          if (target === currentTarget || target === list.current)
+          if (target === currentTarget || target === grid.current)
             selection.clear()
         }}
         onContextMenuCapture={(event) => {
@@ -208,7 +207,7 @@ export const BookList = ({
           <BookTable table={table} propsOf={propsOf} onKeyDown={pressKey} />
         ) : (
           <div
-            ref={list}
+            ref={grid}
             role="listbox"
             aria-label="Books"
             aria-multiselectable="true"
