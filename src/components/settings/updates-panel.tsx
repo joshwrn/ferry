@@ -26,9 +26,12 @@ export const UpdatesPanel = (): ReactElement => {
               variant="outline"
               size="lg"
               disabled={check.isPending}
+              // Without this, the button loses the focus, and it does not come back after the dialog.
+              focusableWhenDisabled
+              className="data-disabled:opacity-50"
               onClick={() => check.mutate()}
             >
-              Check for Updates
+              Check for Updates…
             </Button>
           }
         />

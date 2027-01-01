@@ -1,15 +1,7 @@
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-import {
-  app,
-  BrowserWindow,
-  dialog,
-  Menu,
-  nativeTheme,
-  screen,
-  type MenuItemConstructorOptions,
-} from "electron"
+import { app, BrowserWindow, dialog, Menu, nativeTheme, screen } from "electron"
 
 import { TASKS } from "../shared/domain.ts"
 import { Bookshelf } from "./bookshelf.ts"
@@ -120,19 +112,21 @@ const showWindow = (settings: SettingsStore): void => {
   window.focus()
 }
 
-const checkForUpdatesItem: MenuItemConstructorOptions = {
-  label: "Check for Updates…",
-  click: () => void checkForUpdates(),
-}
-
-/** Electron's default menu, without its Help links to the web, and with a check for updates. */
-const buildMenu = (): Menu =>
+/** Electron's default menu, without its Help links to the web. The app menu lists its standard items, because
+ * a submenu replaces all of those that the role gives. */
+const buildMenu = (settings: SettingsStore): Menu =>
   Menu.buildFromTemplate([
     {
       role: "appMenu",
       submenu: [
         { role: "about" },
-        checkForUpdatesItem,
+        {
+          label: "Check for Updates…",
+          click: () => {
+            showWindow(settings)
+            void checkForUpdates()
+          },
+        },
         { type: "separator" },
         { role: "services" },
         { type: "separator" },
@@ -154,7 +148,7 @@ const start = async (): Promise<void> => {
 
   const settings = new SettingsStore(app.getPath("userData"))
   nativeTheme.themeSource = settings.get("theme")
-  Menu.setApplicationMenu(buildMenu())
+  Menu.setApplicationMenu(buildMenu(settings))
   const dataFolder = app.getPath("userData")
   const covers = new Covers(path.join(dataFolder, "covers"), (key) =>
     bookshelf.findCoverFile(key),

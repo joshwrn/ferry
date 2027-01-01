@@ -300,13 +300,15 @@ it("checks for updates from Settings, once at a time", async () => {
   expect(await screen.findByText("Ferry 1.2.3")).toBeVisible()
   expect(api.checkForUpdates).not.toHaveBeenCalled()
 
-  const button = screen.getByRole("button", { name: "Check for Updates" })
+  const button = screen.getByRole("button", { name: "Check for Updates…" })
   await user.click(button)
   await user.click(button)
   expect(api.checkForUpdates).toHaveBeenCalledOnce()
+  expect(button).toHaveFocus()
 
   answer.resolve()
-  await waitFor(() => expect(button).toBeEnabled())
+  await waitFor(() => expect(button).not.toHaveAttribute("data-disabled"))
+  expect(button).toHaveFocus()
 })
 
 describe("The Kindle", () => {

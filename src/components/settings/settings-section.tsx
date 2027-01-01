@@ -77,7 +77,9 @@ export const SettingsRow = ({
     <div className="flex flex-wrap items-center gap-4">
       {icon}
       <div className="flex min-w-36 flex-1 flex-col gap-0.5">
-        <h3 className="text-sm font-medium text-foreground">{title}</h3>
+        <h3 className="text-sm font-medium wrap-anywhere text-foreground">
+          {title}
+        </h3>
         <p className="text-sm text-pretty wrap-anywhere text-muted-foreground">
           {description}
         </p>

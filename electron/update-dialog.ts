@@ -7,26 +7,24 @@ import {
   type MessageBoxOptions,
 } from "electron"
 
-import { findUpdate } from "./updates.ts"
+import { findUpdate, type Update } from "./updates.ts"
 
-/** Shows a message on the window, or by itself when the window is closed. */
-const show = async (options: MessageBoxOptions): Promise<number> => {
+/** Shows a message, and gives the number of the button. Says nothing when the user has closed the window: on
+ * macOS a dialog without a window stops all of main until it is answered, also a Sync that runs. */
+const show = async (options: MessageBoxOptions): Promise<number | null> => {
   const [window] = BrowserWindow.getAllWindows()
-  const { response } = window
-    ? await dialog.showMessageBox(window, options)
-    : await dialog.showMessageBox(options)
+  if (!window) return null
+  const { response } = await dialog.showMessageBox(window, options)
   return response
 }
 
 const check = async (): Promise<void> => {
   const current = app.getVersion()
-  const update = await findUpdate(current, net.fetch).catch(
-    (error: unknown) => {
-      console.error(error)
-      return "failed" as const
-    },
-  )
-  if (update === "failed") {
+  let update: Update | null
+  try {
+    update = await findUpdate(current, net.fetch)
+  } catch (error) {
+    console.error(error)
     await show({
       type: "warning",
       message: "Ferry could not check for updates",
@@ -58,11 +56,11 @@ const check = async (): Promise<void> => {
   )
 }
 
+/** The menu and Settings can both ask. Two checks at once would show two dialogs. */
 let running: Promise<void> | null = null
 
 /** Looks for a newer Ferry, and says what it found. It installs nothing, because macOS lets only an app with a
- * certificate from Apple replace itself. The menu and Settings can both ask, and the second gets the check
- * that already runs. */
+ * certificate from Apple replace itself. */
 export const checkForUpdates = (): Promise<void> => {
   running ??= check().finally(() => {
     running = null
