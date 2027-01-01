@@ -6,7 +6,7 @@ import { finished } from "node:stream/promises"
 import yazl from "yazl"
 
 export const temporaryFolder = (): string =>
-  mkdtempSync(path.join(tmpdir(), "better-calibre-"))
+  mkdtempSync(path.join(tmpdir(), "ferry-"))
 
 /** A 1 × 1 picture of each type. */
 export const PNG = Buffer.from(

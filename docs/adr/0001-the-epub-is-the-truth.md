@@ -4,7 +4,7 @@ calibre keeps its details in a database beside the books, and a copy of them in 
 disagree: an edit in calibre reaches the EPUB only when the book is exported. A Kindle shows what is in
 the EPUB.
 
-Better Calibre keeps nothing about a book outside the book. It reads the details, the cover and the keys
+Ferry keeps nothing about a book outside the book. It reads the details, the cover and the keys
 from each EPUB, and makes the folders and the file name from them. It never reads a name back as a
 detail. A scan reads every book again when the app starts, and after that only the files that changed.
 

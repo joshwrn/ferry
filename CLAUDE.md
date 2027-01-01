@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Better Calibre keeps EPUBs in an organised folder on this Mac, edits them, and syncs them to KOReader
+Ferry keeps EPUBs in an organised folder on this Mac, edits them, and syncs them to KOReader
 on a Kindle. It is for one person, and it is meant to be simple, beautiful and delightful. A feature
 that makes it less simple needs a strong reason.
 

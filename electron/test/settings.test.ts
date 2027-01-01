@@ -22,7 +22,7 @@ const save = (text: string): void =>
   writeFileSync(path.join(directory, "settings.json"), text)
 
 beforeEach(() => {
-  directory = mkdtempSync(path.join(tmpdir(), "better-calibre-settings-"))
+  directory = mkdtempSync(path.join(tmpdir(), "ferry-settings-"))
 })
 
 describe("Settings", () => {

@@ -1,8 +1,9 @@
 {
-  "name": "better-calibre",
+  "name": "ferry",
+  "productName": "Ferry",
   "private": true,
   "version": "0.0.0",
-  "description": "Better Calibre, as a desktop app",
+  "description": "Ferry, as a desktop app",
   "main": "dist-electron/main.js",
   "scripts": {
     "postinstall": "install-electron",

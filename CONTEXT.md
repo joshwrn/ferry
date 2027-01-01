@@ -1,4 +1,4 @@
-# Better Calibre
+# Ferry
 
 The words this app uses, in the code and on the screen.
 
