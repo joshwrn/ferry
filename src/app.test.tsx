@@ -557,6 +557,10 @@ describe("The Kindle", () => {
 
   it("is opened in Finder, ejected or taken from the status bar", async () => {
     const { api, user, changeShelf } = await open(withStates())
+    expect(button(/12.3 GB free/)).toHaveAttribute(
+      "title",
+      "Kindle, 12.3 GB free\nOpen in Finder",
+    )
     await user.click(button(/12.3 GB free/))
     expect(api.openKindle).toHaveBeenCalledOnce()
     await user.click(button(/^Eject/))
