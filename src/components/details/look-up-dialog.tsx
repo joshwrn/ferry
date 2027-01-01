@@ -3,8 +3,11 @@ import { Loader2Icon } from "lucide-react"
 import type { Book } from "@shared/domain"
 
 import type { Changes } from "@/lib/details-values"
+import type { Picture } from "@/lib/fit-cover"
+import { useFoundCovers, type CoverOption } from "@/lib/found-covers"
 import { isOtherBook, useFindings, type Finding } from "@/lib/look-up"
 import { reasonOf } from "@/lib/reason"
+import { CoverChoice } from "@/components/details/cover-choice"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -16,36 +19,26 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-const USE_TEXTS = ["Use details", "Use 1 detail"]
+const textForUse = (details: number, hasCover: boolean): string => {
+  const some = details === 1 ? "1 detail" : `${details} details`
+  if (!hasCover) return details === 0 ? "Use details" : `Use ${some}`
+  return details === 0 ? "Use cover" : `Use cover and ${some}`
+}
 
 const COLUMNS = "grid grid-cols-[7rem_1fr_1fr] gap-x-4"
 
-const Value = ({
-  value,
-  isPicture,
-}: {
-  value: string
-  isPicture: boolean
-}): ReactElement => {
-  if (!value) return <span className="text-muted-foreground">None</span>
-  if (isPicture)
-    return (
-      <img
-        src={value}
-        alt=""
-        className="h-36 w-24 rounded-md object-cover shadow-edge"
-      />
-    )
-  return (
+const Value = ({ value }: { value: string }): ReactElement =>
+  value ? (
     <span dir="auto" className="line-clamp-6 wrap-anywhere whitespace-pre-line">
       {/* Without empty lines, or the dots for what is left out can stand alone on one. */}
       {value.replace(/\n+/g, "\n")}
     </span>
+  ) : (
+    <span className="text-muted-foreground">None</span>
   )
-}
 
 const Row = ({
-  finding: { label, now, found, values },
+  finding: { label, now, found },
   isTaken,
   onTake,
 }: {
@@ -62,20 +55,20 @@ const Row = ({
       />
       {label}
     </span>
-    <Value value={now} isPicture={"cover" in values} />
-    <Value value={found} isPicture={"cover" in values} />
+    <Value value={now} />
+    <Value value={found} />
   </label>
 )
 
 /** calibre says nothing until it is done, so there is no progress to show. */
 const Searching = (): ReactElement => (
-  <div role="status" className="flex flex-col items-center py-14 text-center">
+  <div role="status" className="flex flex-col items-center py-10 text-center">
     <Loader2Icon
       aria-hidden
       className="mb-4 size-6 animate-spin text-muted-foreground"
       strokeWidth={1.5}
     />
-    <p>Searching Google and Open Library…</p>
+    <p>Searching for details…</p>
     <p className="text-xs text-muted-foreground">
       This usually takes 10 to 20 seconds.
     </p>
@@ -89,39 +82,102 @@ const LookUpContent = ({
   onClose,
 }: {
   book: Book
-  onTake: (values: Changes) => void
+  onTake: (values: Changes, cover: Picture | null) => void
   onClose: () => void
 }): ReactElement => {
-  const { data: findings, error, isFetching, refetch } = useFindings(book)
+  const foundDetails = useFindings(book)
+  const { data, error, isFetching } = foundDetails
+  const foundCovers = useFoundCovers(book)
   const [choices, setChoices] = useState<Record<string, boolean>>({})
-  const hasFindings = findings != null && findings.length > 0
-  const isOther = hasFindings && isOtherBook(findings)
+  // Undefined until the user picks. Null keeps the cover that the book has.
+  const [pickedCover, setPickedCover] = useState<CoverOption | null>()
+  const [brokenCovers, setBrokenCovers] = useState<ReadonlySet<string>>(
+    new Set(),
+  )
+  const findings = data?.details ?? []
+  const isOther = isOtherBook(findings)
   // What the book has already was chosen by somebody, and what a search finds is often another edition.
   const isTaken = ({ label, now }: Finding): boolean =>
     choices[label] ?? (now === "" && !isOther)
-  const taken = (findings ?? []).filter(isTaken)
+  const taken = findings.filter(isTaken)
 
-  const renderResult = (): ReactNode => {
-    if (isFetching) return <Searching />
+  const covers = [
+    ...(foundCovers.data ?? []),
+    ...(data?.cover && !isOther ? [data.cover] : []),
+  ].filter(({ id }) => !brokenCovers.has(id))
+  const firstCover = book.coverKey
+    ? null
+    : (covers.find(({ isSure }) => isSure) ?? null)
+  const chosenCover =
+    pickedCover === undefined || (pickedCover && !covers.includes(pickedCover))
+      ? firstCover
+      : pickedCover
+  const useText =
+    findings.length === 0
+      ? "Use cover"
+      : textForUse(taken.length, chosenCover !== null)
+  const hasChoices = findings.length > 0 || covers.length > 0
+
+  const failed = [foundDetails, foundCovers].filter(
+    (search) => search.isError && !search.isFetching,
+  )
+
+  const renderCovers = (): ReactNode => {
+    if (covers.length > 0)
+      return (
+        <CoverChoice
+          book={book}
+          options={covers}
+          chosen={chosenCover}
+          onChoose={setPickedCover}
+          onBroken={({ id }) =>
+            setBrokenCovers((broken) => new Set(broken).add(id))
+          }
+        />
+      )
+    // One spinner is enough.
+    if (isFetching || foundCovers.isLoading || !book.coverType) return null
+    if (foundCovers.error && !foundCovers.isFetching)
+      return (
+        <p role="alert" className="pb-4 text-destructive select-text">
+          {reasonOf(foundCovers.error)}
+        </p>
+      )
+    return (
+      <p className="pb-4 text-muted-foreground">
+        {foundCovers.isFetching ? "Searching for covers…" : "No covers found."}
+      </p>
+    )
+  }
+
+  const renderDetails = (): ReactNode => {
+    // The covers are above the details, and would push them away from under the pointer.
+    if (isFetching || foundCovers.isLoading) return <Searching />
     if (error)
       return (
         <p role="alert" className="text-destructive select-text">
           {reasonOf(error)}
         </p>
       )
-    if (!findings)
+    if (!data)
       return (
-        <p>Nothing found. Check the title and the author, and search again.</p>
+        <p>
+          Nothing found for the details. Check the title and the author, and
+          search again.
+        </p>
       )
     if (findings.length === 0)
-      return <p>Nothing new found. The book has all of it already.</p>
+      return <p>Nothing new found. The book has all the details already.</p>
     return (
       <>
-        <div aria-hidden className={`${COLUMNS} text-xs text-muted-foreground`}>
+        <div
+          aria-hidden
+          className={`${COLUMNS} pb-2 text-xs text-muted-foreground`}
+        >
           <span className="col-start-2">Now</span>
           <span>Found</span>
         </div>
-        <div className="-mx-4 -mb-4 flex max-h-112 min-h-0 flex-col divide-y divide-border/60 overflow-y-auto border-t border-border/60 [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] px-4 pb-6">
+        <div className="divide-y divide-border/60 border-t border-border/60">
           {findings.map((finding) => (
             <Row
               key={finding.label}
@@ -143,30 +199,43 @@ const LookUpContent = ({
         <DialogTitle className="leading-snug wrap-anywhere">
           Look up “{book.name}”
         </DialogTitle>
-        {hasFindings && (
+        {hasChoices && (
           <DialogDescription>
-            From Google and Open Library. What they find is often another
-            edition.
+            From Google, Open Library and Apple Books. What they find is often
+            another edition.
           </DialogDescription>
         )}
       </DialogHeader>
-      {renderResult()}
+      <div className="-mx-4 -mb-4 min-h-0 overflow-y-auto border-t border-border/60 [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] px-4 pt-4 pb-6">
+        {renderCovers()}
+        {renderDetails()}
+      </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
-          {isFetching || hasFindings ? "Cancel" : "Close"}
+          {isFetching || hasChoices ? "Cancel" : "Close"}
         </Button>
-        {error && !isFetching && (
-          <Button onClick={() => void refetch()}>Try again</Button>
-        )}
-        {hasFindings && (
+        {failed.length > 0 && (
           <Button
-            disabled={taken.length === 0}
+            variant={hasChoices ? "outline" : "default"}
             onClick={() => {
-              onTake(Object.assign({}, ...taken.map(({ values }) => values)))
+              for (const search of failed) void search.refetch()
+            }}
+          >
+            Try again
+          </Button>
+        )}
+        {hasChoices && (
+          <Button
+            disabled={taken.length === 0 && !chosenCover}
+            onClick={() => {
+              onTake(
+                Object.assign({}, ...taken.map(({ values }) => values)),
+                chosenCover?.picture ?? null,
+              )
               onClose()
             }}
           >
-            {USE_TEXTS[taken.length] ?? `Use ${taken.length} details`}
+            {useText}
           </Button>
         )}
       </DialogFooter>
@@ -184,7 +253,7 @@ export const LookUpDialog = ({
 }: {
   book: Book | undefined
   isOpen: boolean
-  onTake: (values: Changes) => void
+  onTake: (values: Changes, cover: Picture | null) => void
   onClose: () => void
 }): ReactElement => (
   <Dialog open={isOpen} onOpenChange={onClose}>

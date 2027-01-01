@@ -42,6 +42,18 @@ export type FoundDetails = {
   cover: Uint8Array | null
 }
 
+/** A cover of some edition of a book, on a website. */
+export type FoundCover = {
+  /** The name of the website. */
+  source: string
+  /** The address of a small picture, to choose from. */
+  preview: string
+  /** The address of the large one. */
+  address: string
+  /** The title and the author are the same, and not only alike. */
+  isSure: boolean
+}
+
 /** How a book on the Mac and its copy on the Kindle compare.
  * - `unknown`: no Kindle was seen yet.
  * - `changed`: the Kindle has the same text under older details or another cover.

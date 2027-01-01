@@ -749,7 +749,7 @@ describe("A new cover", () => {
     api.downloadPicture.mockRejectedValue(new Error("No."))
     dropFromWebsite(LARGE, '<img src="/half-an-address.png">')
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Save it first/)
+    expect(await screen.findByRole("alert")).toHaveTextContent(/save it first/)
     expect(api.downloadPicture).toHaveBeenCalledOnce()
   })
 

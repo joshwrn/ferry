@@ -24,7 +24,9 @@
    it back, also when the user has gone to another book or the Library is away (`src/lib/editor.ts`).
 9. **The internet is used only when the user asks for something from it.** To look up or fill in details,
    calibre's command gets the title (or the file name of a book without one), the authors and the ISBN, and
-   nothing else (`electron/calibre.ts`). For a picture that the user drops from a website, main
+   nothing else (`electron/calibre.ts`). For covers to choose from, main sends the title (or the file name)
+   and the first author to Apple Books and Open Library (`electron/find-covers.ts`), and gets the pictures that
+   they name. For a picture that the user drops from a website, main
    asks for the addresses that came with it, without cookies (`electron/picture.ts`).
 10. **KOReader's files are read and not written, but for its cache of covers**, which loses the rows of the
     books that were sent. Nothing that KOReader wrote is ever run

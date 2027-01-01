@@ -38,6 +38,7 @@ const api: Api = {
   downloadPicture: (address) =>
     ipcRenderer.invoke(CHANNELS.downloadPicture, address),
   lookUp: (id) => ipcRenderer.invoke(CHANNELS.lookUp, id),
+  findCovers: (id) => ipcRenderer.invoke(CHANNELS.findCovers, id),
   fillIn: (ids) => ipcRenderer.invoke(CHANNELS.fillIn, ids),
   trashBooks: (ids) => ipcRenderer.invoke(CHANNELS.trashBooks, ids),
   openBook: (id) => ipcRenderer.invoke(CHANNELS.openBook, id),

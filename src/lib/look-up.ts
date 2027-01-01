@@ -7,7 +7,7 @@ import {
   type Changes,
   type DetailsValues,
 } from "@/lib/details-values"
-import { fitCover } from "@/lib/fit-cover"
+import { dataAddressOf, type CoverOption } from "@/lib/found-covers"
 import { languageName } from "@/lib/languages"
 
 type Field = {
@@ -23,7 +23,6 @@ const field = (label: string, name: keyof DetailsValues): Field => ({
 })
 
 const FIELDS: Field[] = [
-  field("Cover", "cover"),
   field("Title", "title"),
   field("Authors", "authors"),
   {
@@ -45,7 +44,7 @@ const FIELDS: Field[] = [
 /** A detail that a search found, beside the one that the book has. */
 export type Finding = {
   label: string
-  /** As text, or as the address of a picture. Empty is what the book does not have. */
+  /** Empty is what the book does not have. */
   now: string
   found: string
   /** What goes in the form when the user takes it. */
@@ -61,31 +60,36 @@ const compare = (now: DetailsValues, found: DetailsValues): Finding[] =>
     values: Object.fromEntries(names.map((name) => [name, found[name]])),
   })).filter(({ now, found }) => found !== "" && found !== now)
 
-const coverFor = async (
+const calibreOption = async (
   { coverType }: Book,
   cover: Uint8Array | null,
-): Promise<string> => {
-  if (!cover || !coverType) return ""
-  // A picture that cannot be read is no reason to hide the rest.
-  return fitCover(new File([new Uint8Array(cover)], "cover"), coverType).catch(
-    () => "",
-  )
+): Promise<CoverOption | null> =>
+  cover &&
+  coverType && {
+    id: "calibre",
+    source: "calibre",
+    preview: await dataAddressOf(cover),
+    picture: new File([new Uint8Array(cover)], "cover"),
+    isSure: true,
+  }
+
+export type Findings = {
+  details: Finding[]
+  cover: CoverOption | null
 }
 
 /** Searches for a book on the internet. Null when there is none like it. */
-export const useFindings = (book: Book): UseQueryResult<Finding[] | null> =>
+export const useFindings = (book: Book): UseQueryResult<Findings | null> =>
   useQuery({
     queryKey: ["findings", book.id],
     queryFn: async ({ signal }) => {
       signal.addEventListener("abort", () => void window.api.stop("lookUp"))
       const found = await window.api.lookUp(book.id)
       if (!found) return null
-      const now = valuesOf(book)
-      const ownCover = book.coverKey ? `cover://thumb/${book.coverKey}` : ""
-      return compare(
-        { ...now, cover: ownCover },
-        { ...valuesOf(found), cover: await coverFor(book, found.cover) },
-      )
+      return {
+        details: compare(valuesOf(book), valuesOf(found)),
+        cover: await calibreOption(book, found.cover),
+      }
     },
     // Each time the user asks is a new search.
     gcTime: 0,

@@ -102,6 +102,9 @@ export const useDetailsForm = (
       },
       takeBack,
       fill: type,
+      takePicture: (picture) => {
+        if (book.coverType) newCover.make(picture, book.coverType)
+      },
     },
     isSaving: update.isPending,
     newCover,
