@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
 import { findCovers } from "../find-covers.ts"
+import { bestFirst } from "../same-book.ts"
 
 const EMMA = { title: "Emma (Annotated)", authors: ["Jane Austen"] }
 
@@ -33,11 +34,11 @@ const WEB = {
   },
   "search.json": {
     docs: [
-      { key: "/works/1", title: "Emma", author_name: ["Jane Austen"] },
-      { key: "/works/2", title: "Persuasion", author_name: ["Jane Austen"] },
+      { key: "/works/OL1W", title: "Emma", author_name: ["Jane Austen"] },
+      { key: "/works/OL2W", title: "Persuasion", author_name: ["Jane Austen"] },
     ],
   },
-  "/works/1/editions": {
+  "/works/OL1W/editions": {
     entries: [{ covers: [7, 8] }, { covers: [-1] }, {}, { covers: [7] }],
   },
 }
@@ -47,7 +48,9 @@ const addresses = async (answers: Record<string, unknown>) =>
 const FROM_APPLE = ["a", "b", "c"].map(
   (name) => `https://apple.test/${name}.png/1600x2400bb.jpg`,
 )
-const FROM_OPEN_LIBRARY = ["https://covers.openlibrary.org/b/id/7-L.jpg"]
+const FROM_OPEN_LIBRARY = [
+  "https://covers.openlibrary.org/b/id/7-L.jpg?default=false",
+]
 
 describe("Searching for covers", () => {
   it("gives each cover of this book once, and none of another book", async () => {
@@ -80,11 +83,78 @@ describe("Searching for covers", () => {
     await expect(addresses({})).rejects.toThrow("do not answer")
   })
 
-  it("finds a title that is not in Latin letters", async () => {
-    const answers = {
-      "country=": { results: [sold("戦争と平和", "トルストイ", "a")] },
-    }
-    const query = { title: "戦争と平和", authors: ["トルストイ"] }
-    expect(await findCovers(query, web(answers))).toHaveLength(1)
+  it("sends nothing else of the book", async () => {
+    const fetched = web(WEB)
+    const query = { title: "Emma", authors: ["Jane Austen", "Secondname"] }
+    await findCovers({ ...query, ...{ isbn: "9780141439587" } }, fetched)
+
+    for (const [address] of fetched.mock.calls)
+      expect(address).not.toMatch(/9780141439587|Secondname/)
+  })
+
+  it("passes over what a site gives in another form", async () => {
+    const { results } = WEB["country=us"]
+    const { docs } = WEB["search.json"]
+    expect(
+      await addresses({
+        ...WEB,
+        "country=us": {
+          results: [{ trackName: "Emma", artworkUrl100: null }, ...results],
+        },
+        "search.json": {
+          docs: [{ key: "@evil.test/x", title: "Emma" }, { key: 1 }, ...docs],
+        },
+      }),
+    ).toEqual([...FROM_APPLE, ...FROM_OPEN_LIBRARY])
+  })
+
+  it("keeps the covers of one work when another does not answer", async () => {
+    const [emma] = WEB["search.json"].docs
+    expect(
+      await addresses({
+        ...WEB,
+        "search.json": { docs: [{ ...emma, key: "/works/OL9W" }, emma] },
+      }),
+    ).toEqual([...FROM_APPLE, ...FROM_OPEN_LIBRARY])
+  })
+})
+
+describe("Telling one book from another", () => {
+  const sure = (title: string, author: string, found: [string, string]) =>
+    bestFirst({ title, authors: author ? [author] : [] }, [
+      { title: found[0], author: found[1] },
+    ]).map(({ isSure }) => isSure)[0]
+
+  it.each<[string, string, [string, string]]>([
+    ["Emma (Annotated)", "Jane Austen", ["Emma", "Austen, Jane"]],
+    [
+      "Crime & Punishment",
+      "F. Dostoevsky",
+      ["Crime and Punishment", "Fyodor Dostoevsky"],
+    ],
+    ["戦争と平和", "トルストイ", ["戦争と平和", "トルストイ"]],
+    ["칼의 노래", "김 훈", ["칼의 노래", "김 훈"]],
+    ["Emma", "", ["Emma", "Jane Austen"]],
+  ])("is sure of %s by %s", (title, author, found) => {
+    expect(sure(title, author, found)).toBe(true)
+  })
+
+  it("is less sure of another subtitle", () => {
+    expect(sure("Emma", "Jane Austen", ["Emma: A Novel", "Jane Austen"])).toBe(
+      false,
+    )
+  })
+
+  it.each<[string, string, [string, string]]>([
+    [
+      "Dune: House Atreides",
+      "Brian Herbert",
+      ["Dune: House Corrino", "Brian Herbert"],
+    ],
+    ["Dune", "Frank Herbert", ["Dune: House Corrino", "Brian Herbert"]],
+    ["Dune", "Frank Herbert", ["Dune Messiah", "Frank Herbert"]],
+    ["???", "A. Writer", ["!!!", "A. Writer"]],
+  ])("does not take %s by %s for another", (title, author, found) => {
+    expect(sure(title, author, found)).toBeUndefined()
   })
 })

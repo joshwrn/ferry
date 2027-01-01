@@ -9,7 +9,7 @@ const PROTOCOLS = ["https:", "http:", "data:"]
 /** The second is what a website says of a file that it knows nothing about. */
 const PICTURE_TYPE = /^(image\/|(application|binary)\/octet-stream)/
 
-type Fetch = (address: string, init: RequestInit) => Promise<Response>
+export type Fetch = (address: string, init: RequestInit) => Promise<Response>
 
 /** Gets a picture from a website. Only the page finds out whether it is one that the app can read. */
 export const downloadPicture = async (

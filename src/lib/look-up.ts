@@ -7,7 +7,7 @@ import {
   type Changes,
   type DetailsValues,
 } from "@/lib/details-values"
-import { pictureAddress, type CoverOption } from "@/lib/found-covers"
+import { dataAddressOf, type CoverOption } from "@/lib/found-covers"
 import { languageName } from "@/lib/languages"
 
 type Field = {
@@ -60,14 +60,17 @@ const compare = (now: DetailsValues, found: DetailsValues): Finding[] =>
     values: Object.fromEntries(names.map((name) => [name, found[name]])),
   })).filter(({ now, found }) => found !== "" && found !== now)
 
-const optionFrom = async (
+const calibreOption = async (
+  { coverType }: Book,
   cover: Uint8Array | null,
 ): Promise<CoverOption | null> =>
-  cover && {
+  cover &&
+  coverType && {
     id: "calibre",
     source: "calibre",
-    preview: await pictureAddress(cover),
+    preview: await dataAddressOf(cover),
     picture: new File([new Uint8Array(cover)], "cover"),
+    isSure: true,
   }
 
 export type Findings = {
@@ -85,7 +88,7 @@ export const useFindings = (book: Book): UseQueryResult<Findings | null> =>
       if (!found) return null
       return {
         details: compare(valuesOf(book), valuesOf(found)),
-        cover: await optionFrom(found.cover),
+        cover: await calibreOption(book, found.cover),
       }
     },
     // Each time the user asks is a new search.

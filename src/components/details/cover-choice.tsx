@@ -45,24 +45,25 @@ const FoundTile = ({
   label,
   isChosen,
   onChoose,
+  onBroken,
 }: {
   option: CoverOption
   label: string
   isChosen: boolean
   onChoose: () => void
-}): ReactElement | null => {
+  onBroken: () => void
+}): ReactElement => {
   const { data, isError } = usePreview(option.preview)
-  const [isBroken, setBroken] = useState(false)
-  if (isError || isBroken) return null
   return (
     <Tile label={label} isChosen={isChosen} onChoose={onChoose}>
       <span className="block aspect-2/3 overflow-hidden rounded-md bg-foreground/5 shadow-edge">
-        {data && (
+        {(data || isError) && (
           <img
-            src={data}
+            // What could not be downloaded fails here, like what is no picture.
+            src={data ?? "data:,"}
             alt=""
             className="size-full animate-in object-cover duration-200 fade-in"
-            onError={() => setBroken(true)}
+            onError={onBroken}
           />
         )}
       </span>
@@ -76,15 +77,18 @@ export const CoverChoice = ({
   options,
   chosen,
   onChoose,
+  onBroken,
 }: {
   book: Book
   options: CoverOption[]
   /** Null keeps the cover that the book has. */
   chosen: CoverOption | null
   onChoose: (option: CoverOption | null) => void
+  /** The picture of this one cannot be shown. */
+  onBroken: (option: CoverOption) => void
 }): ReactElement => {
-  const [isWhole, setWhole] = useState(false)
-  const shown = isWhole ? options : options.slice(0, FIRST_SHOWN)
+  const [isShowingAll, setShowingAll] = useState(false)
+  const shown = isShowingAll ? options : options.slice(0, FIRST_SHOWN)
   return (
     <fieldset className="flex flex-col gap-3 pb-4">
       <legend className="mb-2 text-xs text-muted-foreground">Cover</legend>
@@ -108,6 +112,7 @@ export const CoverChoice = ({
             label={`Cover ${index + 1}, from ${option.source}`}
             isChosen={chosen?.id === option.id}
             onChoose={() => onChoose(option)}
+            onBroken={() => onBroken(option)}
           />
         ))}
       </div>
@@ -116,7 +121,7 @@ export const CoverChoice = ({
           variant="ghost"
           size="sm"
           className="self-center"
-          onClick={() => setWhole(true)}
+          onClick={() => setShowingAll(true)}
         >
           Show all {options.length} covers
         </Button>

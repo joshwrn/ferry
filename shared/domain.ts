@@ -50,6 +50,8 @@ export type FoundCover = {
   preview: string
   /** The address of the large one. */
   address: string
+  /** The title and the author are the same, and not only alike. */
+  isSure: boolean
 }
 
 /** How a book on the Mac and its copy on the Kindle compare.

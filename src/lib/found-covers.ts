@@ -10,32 +10,41 @@ export type CoverOption = {
   /** The address of a small picture on a website, or the picture itself as a `data:` address. */
   preview: string
   picture: Picture
+  /** It is of this book, and not only of one like it. */
+  isSure: boolean
 }
 
-export const optionFor = ({
+const websiteOption = ({
   source,
   preview,
   address,
+  isSure,
 }: FoundCover): CoverOption => ({
   id: address,
   source,
   preview,
   // The small one is better than nothing.
   picture: [address, preview],
+  isSure,
 })
 
 /** Searches for covers of a book on the internet. */
 export const useFoundCovers = (book: Book): UseQueryResult<CoverOption[]> =>
   useQuery({
     queryKey: ["found-covers", book.id],
-    queryFn: async () => (await window.api.findCovers(book.id)).map(optionFor),
+    queryFn: async ({ signal }) => {
+      const covers = await window.api.findCovers(book.id)
+      // Reading the signal also lets a closed dialog drop the search. The user may now put the title right.
+      signal.throwIfAborted()
+      return covers.map(websiteOption)
+    },
     // A book that can have no other cover needs no search.
     enabled: book.coverType !== null,
     // Each time the user asks is a new search.
     gcTime: 0,
   })
 
-export const pictureAddress = (picture: Uint8Array): Promise<string> =>
+export const dataAddressOf = (picture: Uint8Array): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result as string)
@@ -52,7 +61,7 @@ export const usePreview = (preview: string): UseQueryResult<string> =>
     queryFn: async () =>
       preview.startsWith("data:")
         ? preview
-        : pictureAddress(await window.api.downloadPicture(preview)),
+        : dataAddressOf(await window.api.downloadPicture(preview)),
     retry: 1,
     staleTime: Infinity,
   })

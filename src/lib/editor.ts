@@ -108,7 +108,9 @@ export const useEditor = (shelf: Shelf | undefined): Editor => {
     mutationFn: async ({ book, changes }: { book: Book; changes: Changes }) => {
       const values = { ...valuesOf(book), ...changes }
       try {
-        if (!detailsSchema.safeParse(values).success)
+        const { error } = detailsSchema.safeParse(values)
+        // What the book already lacked is no reason to lose the rest.
+        if (error?.issues.some(({ path: [name] }) => String(name) in changes))
           throw new Error("One of its details is not right.")
         await save(book, changes)
       } catch (error) {

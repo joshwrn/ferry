@@ -27,7 +27,7 @@ const coverFrom = async (
     if (cover) return cover
   }
   throw new Error(
-    "This picture could not be downloaded. Save it first, then drop the file here.",
+    "This picture could not be downloaded. Choose another one, or save it first and drop the file here.",
   )
 }
 

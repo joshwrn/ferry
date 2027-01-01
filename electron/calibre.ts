@@ -51,7 +51,7 @@ const shortCode = (language: string | null): string | null => {
   }
 }
 
-const withoutUnknown = (authors: string[]): string[] =>
+export const withoutUnknown = (authors: string[]): string[] =>
   authors.filter((author) => author !== UNKNOWN)
 
 const outputOf = (error: unknown): string =>

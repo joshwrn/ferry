@@ -81,10 +81,15 @@ const LookUpContent = ({
   onTake: (values: Changes, cover: Picture | null) => void
   onClose: () => void
 }): ReactElement => {
-  const { data, error, isFetching, refetch } = useFindings(book)
+  const foundDetails = useFindings(book)
+  const { data, error, isFetching } = foundDetails
   const foundCovers = useFoundCovers(book)
   const [choices, setChoices] = useState<Record<string, boolean>>({})
-  const [cover, setCover] = useState<CoverOption | null>()
+  // Undefined until the user picks. Null keeps the cover that the book has.
+  const [pickedCover, setPickedCover] = useState<CoverOption | null>()
+  const [brokenCovers, setBrokenCovers] = useState<ReadonlySet<string>>(
+    new Set(),
+  )
   const findings = data?.details ?? []
   const isOther = isOtherBook(findings)
   // What the book has already was chosen by somebody, and what a search finds is often another edition.
@@ -92,16 +97,23 @@ const LookUpContent = ({
     choices[label] ?? (now === "" && !isOther)
   const taken = findings.filter(isTaken)
 
-  const covers = book.coverType
-    ? [
-        ...(foundCovers.data ?? []),
-        ...(data?.cover && !isOther ? [data.cover] : []),
-      ]
-    : []
+  const covers = [
+    ...(foundCovers.data ?? []),
+    ...(data?.cover && !isOther ? [data.cover] : []),
+  ].filter(({ id }) => !brokenCovers.has(id))
+  const firstCover = book.coverKey
+    ? null
+    : (covers.find(({ isSure }) => isSure) ?? null)
   const chosenCover =
-    cover === undefined ? (!book.coverKey && covers[0]) || null : cover
+    pickedCover === undefined || (pickedCover && !covers.includes(pickedCover))
+      ? firstCover
+      : pickedCover
   const takenCount = taken.length + (chosenCover ? 1 : 0)
   const hasChoices = findings.length > 0 || covers.length > 0
+
+  const failed = [foundDetails, foundCovers].filter(
+    (search) => search.isError && !search.isFetching,
+  )
 
   const renderCovers = (): ReactNode => {
     if (covers.length > 0)
@@ -110,16 +122,23 @@ const LookUpContent = ({
           book={book}
           options={covers}
           chosen={chosenCover}
-          onChoose={setCover}
+          onChoose={setPickedCover}
+          onBroken={({ id }) =>
+            setBrokenCovers((broken) => new Set(broken).add(id))
+          }
         />
       )
     // One spinner is enough.
     if (isFetching || !book.coverType) return null
+    if (foundCovers.error && !foundCovers.isFetching)
+      return (
+        <p role="alert" className="pb-4 text-destructive select-text">
+          {reasonOf(foundCovers.error)}
+        </p>
+      )
     return (
       <p className="pb-4 text-muted-foreground">
-        {foundCovers.isFetching && "Searching for covers…"}
-        {foundCovers.error && reasonOf(foundCovers.error)}
-        {foundCovers.data && "No other covers found."}
+        {foundCovers.isFetching ? "Searching for covers…" : "No covers found."}
       </p>
     )
   }
@@ -187,8 +206,15 @@ const LookUpContent = ({
         <Button variant="outline" onClick={onClose}>
           {isFetching || hasChoices ? "Cancel" : "Close"}
         </Button>
-        {error && !isFetching && (
-          <Button onClick={() => void refetch()}>Try again</Button>
+        {failed.length > 0 && (
+          <Button
+            variant={hasChoices ? "outline" : "default"}
+            onClick={() => {
+              for (const search of failed) void search.refetch()
+            }}
+          >
+            Try again
+          </Button>
         )}
         {hasChoices && (
           <Button

@@ -37,7 +37,7 @@ With [calibre](https://calibre-ebook.com) in the Applications folder, the app us
 
 - **Other formats**: a MOBI, AZW3, FB2, Word or RTF file is converted to an EPUB when you add it.
 - **Look up details**: finds the description and more of a book, and many covers to choose from. It sends the title, the authors and the ISBN
-  to Google and Open Library, and the title and the author to Apple Books. With several books selected, it fills in missing descriptions and tags by itself.
+  to Google and Open Library, and the title and the first author to Apple Books. With several books selected, it fills in missing descriptions and tags by itself.
 
 The app uses the internet only for that, and to get a cover that you drop from a website.
 
