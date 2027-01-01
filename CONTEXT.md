@@ -17,6 +17,6 @@ The words this app uses, in the code and on the screen.
 | Reading | What KOReader says about a book: its status, how far it is, and how long and when it was read. |
 | Status | Reading, On hold, Finished or Abandoned, as KOReader has it. The app never works it out from the progress. A book that was never opened has none. |
 | Details | What the EPUB says about the book: title, authors, series and so on. Not "metadata" on the screen. |
-| Look up | Searches the internet for the details of one book, and for covers. It opens on the best match, and the user can pick another. The user ticks what to take, chooses a cover, and saves it. |
+| Look up | Searches the internet for the details of one book, and for covers. It opens on the best match, and the user can pick another. The user ticks what to take and chooses a cover, and one button saves it. |
 | Fill in | The same for several books, without asking. It takes only a missing description and missing tags, and only from a sure match. |
 | Sync | Sends every missing or changed book to the Kindle. It never deletes one. |

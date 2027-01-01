@@ -129,7 +129,7 @@ export const DetailsForm = ({
               value={cover}
               isDownloading={newCover.isDownloading}
               problem={newCover.problem}
-              onPicture={(picture) => newCover.make(picture, coverType)}
+              onPicture={(picture) => void newCover.make(picture, coverType)}
             />
           ) : (
             <BookCover book={book} className="w-36 self-center shadow-md" />

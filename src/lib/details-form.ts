@@ -13,6 +13,7 @@ import {
   type DetailsValues,
 } from "@/lib/details-values"
 import { SAVE_KEY, type DetailsHandle, type Editor } from "@/lib/editor"
+import type { Picture } from "@/lib/fit-cover"
 import { useNewCover, type NewCover } from "@/lib/new-cover"
 import { reasonOf } from "@/lib/reason"
 import { useLiveRef } from "@/lib/use-live-ref"
@@ -51,8 +52,9 @@ export const useDetailsForm = (
 
   const update = useMutation({
     mutationKey: SAVE_KEY,
-    mutationFn: async (): Promise<boolean> => {
-      if (!(await form.trigger(undefined, { shouldFocus: true }))) return false
+    /** Without names, every field must be right. */
+    mutationFn: async (names?: (keyof Changes)[]): Promise<boolean> => {
+      if (!(await form.trigger(names, { shouldFocus: true }))) return false
       const sent = form.getValues()
       try {
         const updated = await editor.save(book, changesBetween(saved, sent))
@@ -64,6 +66,30 @@ export const useDetailsForm = (
         form.setError("root", { message: reasonOf(error) })
         return false
       }
+    },
+  })
+
+  const saveTaken = useLiveRef(async (): Promise<void> => {
+    const changes = findChanges()
+    // What the book already lacked is no reason to keep the rest out of it.
+    if (!isEmpty(changes))
+      await update.mutateAsync(Object.keys(changes) as (keyof Changes)[])
+  })
+  const take = useMutation({
+    mutationKey: SAVE_KEY,
+    mutationFn: async ({
+      changes,
+      picture,
+    }: {
+      changes: Changes
+      picture: Picture | null
+    }) => {
+      type(changes)
+      // One that cannot be had says so at the cover, and the details are still saved.
+      if (picture && book.coverType)
+        await newCover.make(picture, book.coverType)
+      // Leaving has saved the details, and then the cover.
+      if (!hasLeft.current) await saveTaken.current()
     },
   })
 
@@ -99,18 +125,15 @@ export const useDetailsForm = (
     form,
     handle: {
       hasChanges: () => !isEmpty(findChanges()),
-      save: async () => isEmpty(findChanges()) || update.mutateAsync(),
+      save: async () => isEmpty(findChanges()) || update.mutateAsync(undefined),
       discard: () => {
         newCover.cancel()
         startFrom(saved)
       },
       takeBack,
-      fill: type,
-      takePicture: (picture) => {
-        if (book.coverType) newCover.make(picture, book.coverType)
-      },
+      take: (changes, picture) => take.mutate({ changes, picture }),
     },
-    isSaving: update.isPending,
+    isSaving: update.isPending || take.isPending,
     newCover,
   }
 }

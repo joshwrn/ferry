@@ -1,5 +1,12 @@
 import { useState, type ReactElement, type ReactNode } from "react"
-import { ArrowRightIcon, Loader2Icon } from "lucide-react"
+import {
+  ArrowRightIcon,
+  CircleCheckIcon,
+  Loader2Icon,
+  SearchXIcon,
+  TriangleAlertIcon,
+  type LucideIcon,
+} from "lucide-react"
 import type { Book, FoundCover } from "@shared/domain"
 
 import type { Changes } from "@/lib/details-values"
@@ -90,16 +97,28 @@ const Row = ({
   </label>
 )
 
-/** calibre says nothing until it is done, so there is no progress to show. */
-const Searching = (): ReactElement => (
-  <div role="status" className="flex flex-col items-center py-24 text-center">
-    <Loader2Icon
+/** What stands in the middle of the dialog when there are no details to show. */
+const Message = ({
+  icon: Icon,
+  iconClassName,
+  text,
+  hint,
+  ...props
+}: {
+  icon: LucideIcon
+  iconClassName?: string
+  text: string
+  hint?: string
+  role?: "status" | "alert"
+}): ReactElement => (
+  <div {...props} className="flex flex-col items-center py-24 text-center">
+    <Icon
       aria-hidden
-      className="mb-4 size-6 animate-spin text-muted-foreground"
+      className={cn("mb-4 size-6 text-muted-foreground", iconClassName)}
       strokeWidth={1.5}
     />
-    <p>Searching for details…</p>
-    <p className="text-xs text-muted-foreground">This can take 20 seconds.</p>
+    <p className="text-balance select-text">{text}</p>
+    {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
   </div>
 )
 
@@ -188,18 +207,32 @@ const LookUpContent = ({
 
   const renderDetails = (): ReactNode => {
     if (!match) {
-      if (matches.isFetching) return <Searching />
+      if (matches.isFetching)
+        // calibre says nothing until it is done, so there is no progress to show.
+        return (
+          <Message
+            role="status"
+            icon={Loader2Icon}
+            iconClassName="animate-spin"
+            text="Searching for details…"
+            hint="This can take 20 seconds."
+          />
+        )
       if (matches.error)
         return (
-          <p role="alert" className="pt-4 text-destructive select-text">
-            {reasonOf(matches.error)}
-          </p>
+          <Message
+            role="alert"
+            icon={TriangleAlertIcon}
+            iconClassName="text-destructive"
+            text={reasonOf(matches.error)}
+          />
         )
       return (
-        <p className="pt-4">
-          Nothing found for the details. Check the title and the author, and
-          search again.
-        </p>
+        <Message
+          icon={SearchXIcon}
+          text="Nothing found for the details."
+          hint="Check the title and the author, and search again."
+        />
       )
     }
     return (
@@ -221,9 +254,11 @@ const LookUpContent = ({
           </span>
         </div>
         {findings.length === 0 && (
-          <p className="pt-4">
-            Nothing new found. The book has all the details already.
-          </p>
+          <Message
+            icon={CircleCheckIcon}
+            text="Nothing new found."
+            hint="The book has all the details already."
+          />
         )}
         <div className="divide-y divide-border/60">
           {findings.map((finding) => (
@@ -302,8 +337,7 @@ const LookUpContent = ({
   )
 }
 
-/** Shows what a search found beside what the book has. What the user takes goes in the form, and is saved
- * from there. */
+/** Shows what a search found beside what the book has. What the user takes is saved in the book. */
 export const LookUpDialog = ({
   book,
   isOpen,

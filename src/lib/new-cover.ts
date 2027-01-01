@@ -33,7 +33,7 @@ const coverFrom = async (
 
 export type NewCover = {
   /** Makes a cover from a picture. The last picture wins, and not the one that took longest. */
-  make: (picture: Picture, type: CoverType) => void
+  make: (picture: Picture, type: CoverType) => Promise<void>
   /** Forgets the picture that is on its way. */
   cancel: () => void
   isDownloading: boolean
@@ -47,7 +47,7 @@ export const useNewCover = (
   onMade: (cover: string) => void,
 ): NewCover => {
   const [problem, setProblem] = useState<string | null>(null)
-  const { mutate, reset, isPending, variables } = useMutation({
+  const { mutateAsync, reset, isPending, variables } = useMutation({
     // So that the window does not close meanwhile.
     mutationKey: SAVE_KEY,
     mutationFn: async ({
@@ -77,7 +77,7 @@ export const useNewCover = (
   })
 
   return {
-    make: (picture, type) => mutate({ picture, type }),
+    make: (picture, type) => mutateAsync({ picture, type }),
     cancel: () => {
       awaited.delete(id)
       setProblem(null)

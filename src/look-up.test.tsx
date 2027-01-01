@@ -73,7 +73,7 @@ describe("Looking up a book", () => {
     expect(within(dialog()).queryByText("Tags")).toBeNull()
   })
 
-  it("puts what is ticked in the form, and Save writes it", async () => {
+  it("saves what is ticked at once", async () => {
     const main = await open()
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
@@ -84,9 +84,6 @@ describe("Looking up a book", () => {
     )
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    expect(main.api.updateBook).not.toHaveBeenCalled()
-    expect(screen.getByRole("textbox", { name: "Year" })).toHaveValue("2018")
-    await main.user.click(screen.getByRole("button", { name: /^Save/ }))
     await waitFor(() =>
       expect(main.api.updateBook).toHaveBeenCalledExactlyOnceWith(1, {
         details: {
@@ -97,6 +94,21 @@ describe("Looking up a book", () => {
         cover: new Uint8Array([0, 1, 2]),
       }),
     )
+  })
+
+  it("keeps what could not be saved in the form", async () => {
+    const main = await open()
+    main.api.updateBook.mockRejectedValueOnce(new Error("The disk is full."))
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    await main.user.click(
+      within(dialog()).getByRole("button", { name: /^Use/ }),
+    )
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("full")
+    expect(screen.getByRole("textbox", { name: "Year" })).toHaveValue("2018")
+    await main.user.click(screen.getByRole("button", { name: /^Save/ }))
+    await waitFor(() => expect(main.api.updateBook).toHaveBeenCalledTimes(2))
   })
 
   it("saves what was typed first, and does not search when that fails", async () => {
@@ -272,10 +284,12 @@ describe("Choosing another match", () => {
       within(dialog()).getByRole("button", { name: /^Use/ }),
     )
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    expect(screen.getByRole("textbox", { name: "Publisher" })).toHaveValue(
-      "Knopf",
+    await waitFor(() =>
+      expect(main.api.updateBook).toHaveBeenCalledExactlyOnceWith(1, {
+        details: expect.objectContaining({ publisher: "Knopf", year: "2007" }),
+        cover: new Uint8Array([0, 1, 2]),
+      }),
     )
-    expect(screen.getByRole("textbox", { name: "Year" })).toHaveValue("2007")
   })
 
   it("puts the cover of the picked one first", async () => {
@@ -389,7 +403,7 @@ describe("Choosing a cover", () => {
     return main
   }
 
-  it("does not wait for the details, and puts the large picture in the form", async () => {
+  it("does not wait for the details, and saves the large picture", async () => {
     const main = await openCovers()
     main.api.lookUp.mockReturnValueOnce(new Promise(() => {}))
     await startFromMenu(main, /^Look up details/)
@@ -401,7 +415,6 @@ describe("Choosing a cover", () => {
     await use(main)
 
     expect(main.api.downloadPicture).toHaveBeenLastCalledWith(cover(3).address)
-    await main.user.click(await screen.findByRole("button", { name: /^Save/ }))
     await waitFor(() =>
       expect(main.api.updateBook).toHaveBeenCalledExactlyOnceWith(1, {
         details: {},
@@ -521,6 +534,47 @@ describe("Choosing a cover", () => {
 
     expect(main.api.findCovers).not.toHaveBeenCalled()
     expect(within(dialog()).queryByRole("radio")).toBeNull()
+  })
+
+  it("is saved in a book that has no author", async () => {
+    const main = await open({
+      books: [makeBook(1, "Emma", { description: "x" }), DUNE],
+    })
+    main.api.lookUp.mockResolvedValue([])
+    main.api.findCovers.mockImplementation(async (_id, site) =>
+      site === "appleBooks" ? COVERS : [],
+    )
+    await startFromMenu(main, /^Look up details/)
+    await main.user.click(
+      await within(dialog()).findByRole("radio", { name: /^Cover 3,/ }),
+    )
+    await use(main)
+
+    await waitFor(() =>
+      expect(main.api.updateBook).toHaveBeenCalledExactlyOnceWith(1, {
+        details: {},
+        cover: new Uint8Array([0, 1, 2]),
+      }),
+    )
+  })
+
+  it("does not keep the details out of the book when it cannot be downloaded", async () => {
+    const main = await openCovers()
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    await main.user.click(
+      await within(dialog()).findByRole("radio", { name: /^Cover 3,/ }),
+    )
+    main.api.downloadPicture.mockRejectedValue(new Error("No answer."))
+    await use(main)
+
+    await waitFor(() =>
+      expect(main.api.updateBook).toHaveBeenCalledExactlyOnceWith(1, {
+        details: expect.objectContaining({ year: "2018" }),
+        cover: null,
+      }),
+    )
+    expect(screen.getByText(/could not be downloaded/)).toBeVisible()
   })
 
   it("is saved when the user leaves a book that had no author", async () => {
