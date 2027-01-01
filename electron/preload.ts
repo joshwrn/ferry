@@ -35,9 +35,12 @@ const api: Api = {
     ),
   updateBook: (id, edit) =>
     ipcRenderer.invoke(CHANNELS.updateBook, { id, edit }),
+  downloadPicture: (address) =>
+    ipcRenderer.invoke(CHANNELS.downloadPicture, address),
   lookUp: (id) => ipcRenderer.invoke(CHANNELS.lookUp, id),
   fillIn: (ids) => ipcRenderer.invoke(CHANNELS.fillIn, ids),
   trashBooks: (ids) => ipcRenderer.invoke(CHANNELS.trashBooks, ids),
+  openBook: (id) => ipcRenderer.invoke(CHANNELS.openBook, id),
   showInFinder: (id) => ipcRenderer.invoke(CHANNELS.showInFinder, id),
 
   sync: () => ipcRenderer.invoke(CHANNELS.sync),

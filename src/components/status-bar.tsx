@@ -53,7 +53,7 @@ export const StatusBar = ({
           aria-pressed={isOn}
           onClick={() => onFilter(isOn ? null : candidate)}
           className={cn(
-            "rounded-md px-2 py-1 hover:text-foreground",
+            "rounded-full px-2.5 py-1 hover:text-foreground",
             isOn && "bg-foreground/10 text-foreground",
           )}
         >
@@ -76,7 +76,7 @@ export const StatusBar = ({
       <Button
         variant="ghost"
         size="xs"
-        className="-mr-2"
+        className="-mr-2.5"
         onClick={() => void window.api.stop(activity.task)}
       >
         <SquareIcon className="size-3 fill-current" />

@@ -47,10 +47,30 @@ export const fitCover = async (
   return canvas.toDataURL(type, QUALITY)
 }
 
-/** The picture in a drop or a paste. A paste that also has text is one of the text. */
-export const pictureIn = ({ files, types }: DataTransfer): File | undefined =>
-  types.includes("text/plain")
-    ? undefined
-    : Array.from(files).find(
-        (file) => file.type.startsWith("image/") || isHeic(file),
-      )
+const fileIn = ({ files }: DataTransfer): File | undefined =>
+  Array.from(files).find(
+    (file) => file.type.startsWith("image/") || isHeic(file),
+  )
+
+/** The picture of a paste. A paste that also has text is one of the text, unless the text is only the
+ * address of the picture, which Safari adds. */
+export const pastedPicture = (data: DataTransfer): File | undefined => {
+  const text = data.getData("text/plain")
+  return text === "" || /^https?:\/\/\S+$/.test(text) ? fileIn(data) : undefined
+}
+
+/** A picture as a file, or the addresses on a website where it can be, the best one first. */
+export type Picture = File | string[]
+
+export const droppedPicture = (data: DataTransfer): Picture => {
+  const image = new DOMParser()
+    .parseFromString(data.getData("text/html"), "text/html")
+    .querySelector("img")
+  // The first is what the user sees, where the `src` can be a small or an empty picture until the page has
+  // loaded. But for a picture that is a link, the first is where the link goes.
+  const addresses = [data.getData("URL"), image?.getAttribute("src") ?? ""]
+  return (
+    fileIn(data) ??
+    [...new Set(addresses)].filter((address) => URL.canParse(address))
+  )
+}

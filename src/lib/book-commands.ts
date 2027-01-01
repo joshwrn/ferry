@@ -1,4 +1,5 @@
 import {
+  BookOpenIcon,
   FolderSearchIcon,
   LibraryBigIcon,
   ReplaceIcon,
@@ -52,6 +53,11 @@ export const commandsFor = (
     label: "Add to Library",
     run: actions.addToLibrary,
   }
+  const openInDefaultApp: BookCommand = {
+    icon: BookOpenIcon,
+    label: "Open in default app",
+    run: actions.openInDefaultApp,
+  }
   const showInFinder: BookCommand = {
     icon: FolderSearchIcon,
     label: "Show in Finder",
@@ -71,6 +77,7 @@ export const commandsFor = (
       ? [addToLibrary]
       : []),
     ...(isInLibrary ? [search] : []),
+    openInDefaultApp,
     showInFinder,
     ...(isInLibrary ? [trash] : []),
   ]

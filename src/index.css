@@ -8,6 +8,8 @@
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;
+  /* The edge a surface gets instead of a border. Its value is per theme. */
+  --shadow-edge: var(--edge);
   --color-page-surface: var(--page-surface);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -46,8 +48,9 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  /* The blue of macOS, a little darker, so that white text holds 4.5:1 on it. */
+  --primary: oklch(0.567 0.205 257.4);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -69,7 +72,7 @@
   --border: oklch(0 0 0 / 10%);
   /* Fainter than `--border`. A field is on the same plane as the text around it, so its edge only
      says where to type. */
-  --input: oklch(0.955 0 0);
+  --input: oklch(0 0 0 / 8%);
   --ring: oklch(0.708 0 0);
   --radius: 0.625rem;
   /* The one plane of the window: toolbar, page and status bar. */
@@ -90,8 +93,6 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -136,11 +137,6 @@
 @theme {
   /* A spring with no overshoot, for movement that feels physical. */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
-
-  /* The edge a surface gets instead of a border. Its value is per theme, in `--edge`. It is held
-     here and not in `@theme inline`, because `button.tsx` composes `var(--shadow-edge)` into a larger
-     shadow, and an inlined token has no custom property. */
-  --shadow-edge: var(--edge);
 }
 
 @layer base {
@@ -158,6 +154,10 @@
   ::before,
   ::after {
     -electron-corner-smoothing: system-ui;
+  }
+  /* The same curve pinches the ends of a pill. */
+  .rounded-full {
+    -electron-corner-smoothing: 0%;
   }
   html {
     @apply font-sans;

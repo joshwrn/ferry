@@ -491,10 +491,52 @@ describe("A Sync", () => {
   )
 })
 
+describe("Opening a book in another app", () => {
+  it("saves it first", async () => {
+    const { api, user } = await openDetails()
+    const disk = Promise.withResolvers<void>()
+    api.updateBook.mockReturnValueOnce(disk.promise)
+    await user.type(field("Title"), " II")
+    await user.click(button("Open in default app") as HTMLElement)
+    expect(api.updateBook).toHaveBeenCalledOnce()
+    expect(api.openBook).not.toHaveBeenCalled()
+
+    await act(async () => disk.resolve())
+    await waitFor(() => expect(api.openBook).toHaveBeenCalledWith(1))
+  })
+
+  it("waits for the save of a panel that was just closed", async () => {
+    const { api, user } = await openDetails()
+    const disk = Promise.withResolvers<void>()
+    api.updateBook.mockReturnValueOnce(disk.promise)
+    await user.type(field("Title"), " II")
+    await user.keyboard("{Meta>}i{/Meta}")
+    fireEvent.contextMenu(book("Dune"))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Open in default app" }),
+    )
+    expect(api.updateBook).toHaveBeenCalledOnce()
+    expect(api.openBook).not.toHaveBeenCalled()
+
+    await act(async () => disk.resolve())
+    await waitFor(() => expect(api.openBook).toHaveBeenCalledWith(1))
+  })
+
+  it("does not open it when that fails", async () => {
+    const { api, user } = await openDetails()
+    api.updateBook.mockRejectedValueOnce(new Error("The disk is full."))
+    await user.type(field("Title"), " II")
+    await user.click(button("Open in default app") as HTMLElement)
+
+    expect(await screen.findByRole("alert")).toBeVisible()
+    expect(api.openBook).not.toHaveBeenCalled()
+  })
+})
+
 describe("A new cover", () => {
   const PICTURE = new File(["x"], "cover.png", { type: "image/png" })
-  const paste = (types: string[], files: File[]): boolean => {
-    const clipboardData = { types, files, getData: () => "text" }
+  const paste = (files: File[], text = ""): boolean => {
+    const clipboardData = { files, getData: () => text }
     return !fireEvent.paste(document.activeElement ?? document.body, {
       clipboardData,
     })
@@ -505,7 +547,7 @@ describe("A new cover", () => {
       "Dune",
       shelfWith({ ...DUNE, coverType: "image/png" }),
     )
-    expect(paste(["Files"], [PICTURE])).toBe(true)
+    expect(paste([PICTURE])).toBe(true)
     await user.click(await screen.findByRole("button", { name: /^Save/ }))
 
     expect(fitCover).toHaveBeenCalledWith(PICTURE, "image/png")
@@ -516,14 +558,137 @@ describe("A new cover", () => {
     await waitFor(() => expect(button(/^Save/)).toBeNull())
   })
 
-  it("is not what a paste with text in it is for", async () => {
+  it.each(["Sand", "Dune: Messiah"])(
+    "is not what a paste with text in it is for: %s",
+    async (text) => {
+      await openDetails()
+      expect(paste([PICTURE], text)).toBe(false)
+    },
+  )
+
+  it("can come with its own address, as Safari copies it", async () => {
     await openDetails()
-    expect(paste(["text/plain", "Files"], [PICTURE])).toBe(false)
+    expect(paste([PICTURE], "https://example.com/a.png")).toBe(true)
+    expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
+  })
+
+  const PAGE = "https://example.com/book"
+  const SMALL = "https://example.com/small.png"
+  const LARGE = "https://example.com/large.png"
+
+  const dropFromWebsite = (address: string, html = ""): void => {
+    const data: Record<string, string> = { URL: address, "text/html": html }
+    const dataTransfer = {
+      types: ["text/uri-list", "text/html"],
+      files: [],
+      getData: (type: string) => data[type] ?? "",
+    }
+    const cover = button("Change the cover") as HTMLElement
+    // Chromium drops only on what has taken the drag.
+    expect(fireEvent.dragOver(cover, { dataTransfer })).toBe(false)
+    fireEvent.drop(cover, { dataTransfer })
+  }
+
+  /** Makes the next download wait, and gives what ends it. */
+  const holdDownload = (api: Awaited<ReturnType<typeof open>>["api"]) => {
+    const website = Promise.withResolvers<Uint8Array>()
+    api.downloadPicture.mockReturnValueOnce(website.promise)
+    return {
+      arrive: () => act(async () => website.resolve(new Uint8Array([7]))),
+      fail: () => act(async () => website.reject(new Error("No."))),
+    }
+  }
+
+  it("is downloaded when it comes from a website", async () => {
+    const { api } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE, `<img src="${SMALL}" srcset="${LARGE} 600w">`)
+    expect(await screen.findByText("Downloading…")).toBeVisible()
+
+    await website.arrive()
+    expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
+    expect(screen.queryByText("Downloading…")).toBeNull()
+    expect(vi.mocked(fitCover).mock.lastCall?.[0].size).toBe(1)
+    expect(api.downloadPicture).toHaveBeenCalledExactlyOnceWith(LARGE)
+  })
+
+  it("is the picture in a link, and not where the link goes", async () => {
+    const { api } = await openDetails()
+    api.downloadPicture.mockRejectedValueOnce(new Error("A page."))
+    dropFromWebsite(PAGE, `<img src="${SMALL}">`)
+
+    expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
+    expect(api.downloadPicture.mock.calls).toEqual([[PAGE], [SMALL]])
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("says what to do when the website does not give it", async () => {
+    const { api } = await openDetails()
+    api.downloadPicture.mockRejectedValue(new Error("No."))
+    dropFromWebsite(LARGE, '<img src="/half-an-address.png">')
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Save it first/)
+    expect(api.downloadPicture).toHaveBeenCalledOnce()
+  })
+
+  it("holds the window open while it is downloaded", async () => {
+    const { api } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE)
+    await waitFor(() => expect(isHeld()).toBe(true))
+    await website.fail()
+    await waitFor(() => expect(isHeld()).toBe(false))
+  })
+
+  it("is forgotten by Escape while it is downloaded", async () => {
+    const { api, user } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE)
+    await screen.findByText("Downloading…")
+    await user.keyboard("{Escape}")
+    expect(screen.queryByText("Downloading…")).toBeNull()
+    expect(panel()).toBeVisible()
+
+    await website.arrive()
+    expect(button(/^Save/)).toBeNull()
+  })
+
+  it("does not take the place of a later one, also after leaving", async () => {
+    const { api, user } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE)
+    await user.click(book("Emma"))
+    await user.click(book("Dune"))
+    paste([PICTURE])
+    await user.click(await screen.findByRole("button", { name: /^Save/ }))
+    await website.arrive()
+
+    expect(api.updateBook).toHaveBeenCalledExactlyOnceWith(1, {
+      details: {},
+      cover: new Uint8Array([0, 1, 2]),
+    })
+  })
+
+  it("says so when it does not come after the user has left", async () => {
+    const { api, user } = await openDetails()
+    const website = holdDownload(api)
+    dropFromWebsite(LARGE)
+    await user.click(book("Emma"))
+    await website.fail()
+
+    expect(
+      await screen.findByText("“Dune” did not get its new cover"),
+    ).toBeVisible()
+    expect(api.updateBook).not.toHaveBeenCalled()
   })
 
   it("is dropped on the old one, and is no new book", async () => {
     const { api } = await openDetails()
-    const dataTransfer = { types: ["Files"], files: [PICTURE] }
+    const dataTransfer = {
+      types: ["Files"],
+      files: [PICTURE],
+      getData: () => "",
+    }
     const cover = button("Change the cover") as HTMLElement
     // The pointer comes over the page first.
     fireEvent.dragOver(book("Dune"), { dataTransfer })
@@ -540,8 +705,8 @@ describe("A new cover", () => {
     const { user, api } = await openDetails()
     const large = Promise.withResolvers<string>()
     vi.mocked(fitCover).mockReturnValueOnce(large.promise)
-    paste(["Files"], [new File(["x"], "large.png", { type: "image/png" })])
-    paste(["Files"], [PICTURE])
+    paste([new File(["x"], "large.png", { type: "image/png" })])
+    paste([PICTURE])
     await screen.findByRole("button", { name: /^Save/ })
     await act(async () => large.resolve("data:image/jpeg;base64,CQkJ"))
     await user.click(button(/^Save/) as HTMLElement)
@@ -555,7 +720,7 @@ describe("A new cover", () => {
     const { user, api } = await openDetails()
     const large = Promise.withResolvers<string>()
     vi.mocked(fitCover).mockReturnValueOnce(large.promise)
-    paste(["Files"], [PICTURE])
+    paste([PICTURE])
     await user.click(book("Emma"))
     await act(async () => large.resolve("data:image/jpeg;base64,CQkJ"))
 
@@ -570,7 +735,7 @@ describe("A new cover", () => {
   it("says why a picture cannot be used", async () => {
     await openDetails()
     vi.mocked(fitCover).mockRejectedValueOnce(new Error("Not a picture."))
-    paste(["Files"], [PICTURE])
+    paste([PICTURE])
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not a picture.")
     expect(button(/^Save/)).toBeNull()

@@ -88,8 +88,8 @@ const ShelfToolbar = ({
   syncButton,
 }: ShelfTools): ReactElement => (
   <>
-    <InputGroup className="no-drag w-56 shrink">
-      <InputGroupAddon>
+    <InputGroup className="no-drag mr-2 w-56 shrink rounded-full">
+      <InputGroupAddon className="pl-3">
         <SearchIcon />
       </InputGroupAddon>
       <InputGroupInput

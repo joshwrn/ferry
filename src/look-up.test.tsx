@@ -138,7 +138,7 @@ describe("Looking up a book", () => {
     const main = await open()
     main.api.lookUp.mockReturnValueOnce(new Promise(() => {}))
     await startFromMenu(main, /^Look up details/)
-    await screen.findByRole("status", { name: "Searching" })
+    expect(await screen.findByText(/^Searching/)).toBeVisible()
     await main.user.click(
       within(dialog()).getByRole("button", { name: "Cancel" }),
     )

@@ -64,7 +64,7 @@ export const KindleCorner = ({
           variant="ghost"
           size="xs"
           // Its text, and not its edge, is in line with the covers.
-          className="-mr-2"
+          className="-mr-2.5"
           disabled={eject.isPending}
           onClick={() => eject.mutate()}
         >
