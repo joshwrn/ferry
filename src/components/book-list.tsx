@@ -16,6 +16,7 @@ import {
 } from "@/lib/describe-reading"
 import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
+import { useLiveRef } from "@/lib/use-live-ref"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
 import { BookMarks, marksOf } from "@/components/book-marks"
@@ -61,9 +62,10 @@ const GridBook = ({
   </>
 )
 
-/** The columns of the list. The series and the date give way when the list is narrow. */
+/** The columns of the list. When the list is narrow the series and the date give way, and then the
+ * author. */
 const LIST_COLUMNS =
-  "grid grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_4.75rem_3.25rem] items-center gap-x-4 px-3 @2xl:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_6.5rem_4.75rem_3.25rem]"
+  "grid grid-cols-[2rem_minmax(0,1fr)_4.75rem_3.25rem] items-center gap-x-4 px-3 @md:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_4.75rem_3.25rem] @2xl:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_6.5rem_4.75rem_3.25rem]"
 
 const ListBook = ({ book }: { book: Book }): ReactElement => (
   <>
@@ -75,7 +77,7 @@ const ListBook = ({ book }: { book: Book }): ReactElement => (
     >
       {book.name}
     </span>
-    <span className="truncate text-muted-foreground">
+    <span className="hidden truncate text-muted-foreground @md:block">
       {book.details.authors.join(", ")}
     </span>
     <span className="hidden truncate text-muted-foreground @2xl:block">
@@ -98,7 +100,7 @@ const ListHeader = (): ReactElement => (
   >
     <span />
     <span>Title</span>
-    <span>Author</span>
+    <span className="hidden @md:block">Author</span>
     <span className="hidden @2xl:block">Series</span>
     <span className="hidden text-right @2xl:block">Added</span>
     <span className="text-right">Read</span>
@@ -238,7 +240,22 @@ export const BookList = ({
     lastCurrent.current = selection.current
   }, [selection.current, view, isBesidePanel, place])
 
-  // After the one above, which a search would otherwise start.
+  const current = useLiveRef(selection.current)
+  useEffect(() => {
+    const element = scroller.current
+    if (!isBesidePanel || !element) return
+    // A wider panel leaves fewer books in a row, and the selected one moves down.
+    let width = element.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return
+      width = element.clientWidth
+      scrollToBook(current.current)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [isBesidePanel, current])
+
+  // After the first one above, which a search would otherwise start.
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0
   }, [arrangement])
