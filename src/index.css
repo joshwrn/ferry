@@ -161,6 +161,8 @@
   }
   html {
     @apply font-sans;
+    /* Otherwise the pointer on a scrollbar brings up a wide, light track, also in dark. */
+    scrollbar-color: color-mix(in oklch, var(--foreground) 25%, transparent) transparent;
   }
   body {
     @apply text-foreground;

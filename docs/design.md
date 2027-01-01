@@ -45,6 +45,15 @@ radius.
 - **A button is a pill** (`rounded-full`), and so is the search field. The fields of a form keep
   `rounded-lg`, because a pill does not suit a field with several lines.
 - **Both are flat.** A button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
+- **A long text is text until the user clicks in it** (`description-field.tsx`). Then the box of a field opens
+  around it, and no letter moves. It is cut after six lines, with "Read more" below it.
+
+## Scrolling
+
+- **A scrollbar is a thin grey bar, and never has a track.** `scrollbar-color` on `html` does that for everything
+  that scrolls. Chromium would otherwise draw a wide, light track under the pointer, also in dark.
+- **Nothing that scrolls is inside something else that scrolls the same way.** The inner one would take the
+  wheel. So the description grows with its text, and only the panel scrolls.
 
 ## Edges
 

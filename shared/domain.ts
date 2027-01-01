@@ -83,8 +83,6 @@ export type Book = {
   coverType: CoverType | null
   /** Null for a book that was never opened on the Kindle. */
   reading: Reading | null
-  /** KOReader shows a cover or details that the user chose there, and not those of the EPUB. */
-  hasKoreaderDetails: boolean
   /** When the book came into the Library, in milliseconds. */
   addedAt: number
   /** Why the EPUB cannot be read. */

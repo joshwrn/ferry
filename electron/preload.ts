@@ -47,6 +47,7 @@ const api: Api = {
   sendToKindle: (ids) => ipcRenderer.invoke(CHANNELS.sendToKindle, ids),
   replaceOnKindle: (id) => ipcRenderer.invoke(CHANNELS.replaceOnKindle, id),
   addFromKindle: (ids) => ipcRenderer.invoke(CHANNELS.addFromKindle, ids),
+  openKindle: () => ipcRenderer.invoke(CHANNELS.openKindle),
   ejectKindle: () => ipcRenderer.invoke(CHANNELS.ejectKindle),
   stop: (task) => ipcRenderer.invoke(CHANNELS.stop, task),
 

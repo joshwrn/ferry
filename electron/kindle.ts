@@ -229,7 +229,6 @@ export class Kindle {
       // No file has this time, so the next scan reads what really arrived.
       modifiedAt: 0,
       reading: replaces?.reading ?? null,
-      hasKoreaderDetails: replaces?.hasKoreaderDetails ?? false,
     }
     this.files = [...this.files.filter((file) => file !== replaces), delivered]
   }

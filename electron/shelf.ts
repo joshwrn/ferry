@@ -28,7 +28,6 @@ const toBook = (
     coverKey: epub?.hasCover ? epub.contentsKey : null,
     coverType: epub?.coverType ?? null,
     reading: onKindle?.reading ?? null,
-    hasKoreaderDetails: onKindle?.hasKoreaderDetails ?? false,
     addedAt,
     problem,
     lock: epub?.lock ?? null,
