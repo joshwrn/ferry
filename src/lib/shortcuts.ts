@@ -39,7 +39,12 @@ export const SHORTCUTS: Record<ShortcutId, Shortcut> = DECLARED
 const FIELD =
   'input, textarea, [contenteditable="true"], [role="textbox"], [role="combobox"]'
 
-const SYMBOLS: Record<string, string> = { Mod: "⌘", Shift: "⇧", Enter: "↵" }
+const SYMBOLS: Record<string, string> = {
+  Mod: "⌘",
+  Shift: "⇧",
+  Enter: "↵",
+  Backspace: "⌫",
+}
 
 /** Writes the keys of a shortcut the way macOS does: ⇧⌘S. */
 export const formatKeys = (keys: string): string =>

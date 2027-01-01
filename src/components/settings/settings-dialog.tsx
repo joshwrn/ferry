@@ -1,6 +1,7 @@
 import type { ReactElement } from "react"
 
 import { AppearancePanel } from "@/components/settings/appearance-panel"
+import { FoldersPanel } from "@/components/settings/folders-panel"
 import {
   Dialog,
   DialogContent,
@@ -20,7 +21,10 @@ export const SettingsDialog = ({
       <DialogHeader>
         <DialogTitle>Settings</DialogTitle>
       </DialogHeader>
-      <AppearancePanel />
+      <div className="flex flex-col gap-10">
+        <FoldersPanel />
+        <AppearancePanel />
+      </div>
     </DialogContent>
   </Dialog>
 )
