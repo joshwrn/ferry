@@ -32,7 +32,8 @@ const SortButton = ({
       type="button"
       onClick={onSort}
       className={cn(
-        "inline-flex h-4 items-center gap-0.5 rounded-sm align-top hover:text-foreground",
+        // Room around the word for the click and the focus ring, which moves nothing.
+        "-mx-1.5 -my-1 inline-flex h-6 items-center gap-0.5 rounded-sm px-1.5 align-top hover:text-foreground",
         // Before the word, so that the word stays over the end of its column.
         isAtEnd && "flex-row-reverse",
         direction && "text-foreground",

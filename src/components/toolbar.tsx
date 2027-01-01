@@ -37,10 +37,10 @@ const SORT_LABELS: Record<Sort, string> = {
 
 /** Only a click on the title of a column turns an order around. */
 const REVERSED_LABELS: Record<Sort, string> = {
-  author: "Author, Z to A",
-  title: "Title, Z to A",
-  added: "First added",
-  read: "Read longest ago",
+  author: "Author, Z–A",
+  title: "Title, Z–A",
+  added: "Oldest added",
+  read: "Oldest read",
 }
 
 const ToolbarButton = ({

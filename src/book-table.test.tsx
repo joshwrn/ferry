@@ -87,7 +87,7 @@ describe("The table of books", () => {
     ).toEqual(["Les Misérables", "Dune", "The Dispossessed"])
 
     // The menu always gives the usual order, also of what the books are sorted by.
-    await user.click(screen.getByRole("button", { name: "Title, Z to A" }))
+    await user.click(screen.getByRole("button", { name: "Title, Z–A" }))
     await user.click(
       await screen.findByRole("menuitemradio", { name: "Title" }),
     )
