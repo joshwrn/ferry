@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
 import path from "node:path"
 
+import type { Side } from "../shared/domain.ts"
 import { canonical } from "./files.ts"
 
 /** The database of a calibre library. Renaming a file beside it breaks calibre. */
@@ -67,8 +68,6 @@ const isTopOfDisk = (folder: string): boolean => {
   const parent = path.dirname(place)
   return parent === place || parent === "/Volumes"
 }
-
-export type Side = "library" | "kindle"
 
 /** What the folders are compared with. */
 export type Surroundings = {

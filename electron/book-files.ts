@@ -20,6 +20,9 @@ export type BookFile = {
 
 let lastId = 0
 
+/** A number that no file had before, on the Mac or on the Kindle. */
+export const nextId = (): number => ++lastId
+
 const EPUB = /\.epub$/i
 
 export const isEpubName = (name: string): boolean => EPUB.test(name)
@@ -117,7 +120,7 @@ export const scanBooks = async (
       before?.epub && before.size === size && before.modifiedAt === mtimeMs
     const { epub, problem } = isSame ? before : await readBook(bookPath)
     return {
-      id: before?.id ?? ++lastId,
+      id: before?.id ?? nextId(),
       path: bookPath,
       size,
       modifiedAt: mtimeMs,

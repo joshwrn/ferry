@@ -142,20 +142,22 @@ export const removeEmptyFolders = async (
 
 /** Copies a file beside its destination, whole and on the disk, and gives the path of the copy. The
  * name starts with a dot and does not end in `.epub`, so neither this app nor KOReader takes it for a
- * book.
- *
- * It copies the bytes alone. `copyFile` also takes what macOS keeps about a file, and a Kindle then
- * gets a second file, `._Title.epub`, for it. */
+ * book. It copies the bytes alone, and not the dates and the rights of the source. */
 const writeDraft = async (
   source: string,
   destination: string,
 ): Promise<string> => {
-  const draft = path.join(path.dirname(destination), `.bc-${randomUUID()}.part`)
+  const folder = path.dirname(destination)
+  const name = `.bc-${randomUUID()}.part`
+  const draft = path.join(folder, name)
   try {
     await pipeline(
       createReadStream(source),
       createWriteStream(draft, { flags: "wx", flush: true }),
     )
+    // macOS notes on every new file which program made it. The disk of a Kindle has no place for that,
+    // so it gets a second file, which would follow the book as `._Title.epub`.
+    await rm(path.join(folder, `._${name}`), { force: true })
     return draft
   } catch (error) {
     await rm(draft, { force: true }).catch(() => {})
@@ -186,6 +188,13 @@ export const placeNew = async (
   }
   await moveDraft(draft, destination)
 }
+
+/** Copies a file over another one. This is the only function that overwrites a book. */
+export const replaceFile = async (
+  source: string,
+  destination: string,
+): Promise<void> =>
+  moveDraft(await writeDraft(source, destination), destination)
 
 export type FoundFiles = {
   files: string[]

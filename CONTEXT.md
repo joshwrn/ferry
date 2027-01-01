@@ -7,6 +7,9 @@ The words this app uses, in the code and on the screen.
 | Library | The folder on the Mac that holds the books. |
 | Kindle folder | The folder on the Kindle that books are sent to. |
 | Shelf | What the window shows: every Library book and every Kindle book, paired. |
+| Missing | In the Library, and not on the Kindle. |
+| Changed | On both, with the same text, and the Library has other details or another cover. |
+| Other edition | The same title and author on both, with other text. A Sync leaves it alone. |
 | Text key | A hash of a book's chapters and pictures, without its cover. Editing details or the cover does not change it. |
 | Contents key | A hash of every file inside the EPUB. Any edit changes it. |
 | Locked book | One that can be read and sent but not edited, because an edit could damage it. |

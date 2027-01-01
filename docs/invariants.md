@@ -7,7 +7,9 @@
    temporary name, flushed, and renamed. One function is allowed to overwrite a book, and one never does.
 3. **A book on the Kindle is overwritten only by a book with the same text key**, and never renamed,
    moved or deleted. KOReader finds the reading position by the path, and stores it as a place in the
-   chapters. The one exception is "Replace the Kindle's copy", which the user confirms.
+   chapters. The one exception is "Replace the Kindle's copy", which the user confirms
+   (`docs/adr/0002-books-are-paired-by-their-text.md`). The app never makes the Kindle folder: when it is
+   not there, the Kindle is not connected.
 4. **One job touches book files at a time.** A job looks at the disk after it starts, never before. Only
    the covers are read outside a job, because the page cannot wait for them.
 5. **The page cannot name a file.** It sends the number that main gave to a book, and main looks up the

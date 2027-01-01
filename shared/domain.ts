@@ -21,8 +21,22 @@ export type Details = {
   isbn: string | null
 }
 
+/** How a book on the Mac and its copy on the Kindle compare.
+ * - `unknown`: no Kindle was seen yet.
+ * - `changed`: the Kindle has the same text under older details or another cover.
+ * - `otherEdition`: the Kindle has a book of the same name with another text. */
+export type BookState =
+  | "unknown"
+  | "synced"
+  | "changed"
+  | "missing"
+  | "otherEdition"
+  | "onlyOnKindle"
+  | "unreadable"
+
 export type Book = {
   id: number
+  state: BookState
   /** The title, or the file name of a book without one. */
   name: string
   details: Details
@@ -41,8 +55,28 @@ export type Shelf = {
   libraryFolder: string | null
   /** Why the Library cannot be shown, such as a folder that is gone. */
   libraryProblem: string | null
+  kindle: KindleStatus
+  /** Every book in the Library, and every one that is only on the Kindle. */
   books: Book[]
 }
+
+export type KindleStatus = {
+  /** Null until the user chooses a folder on the Kindle. */
+  folder: string | null
+  isConnected: boolean
+  canEject: boolean
+  /** When the app last saw the folder, while the Kindle is away. */
+  lastSeenAt: number | null
+  /** In bytes, while the Kindle is connected. */
+  freeSpace: number | null
+  /** KOReader's own book folder on a connected Kindle, while none is chosen. */
+  foundFolder: string | null
+}
+
+/** The two places that hold books. */
+export const SIDES = ["library", "kindle"] as const
+
+export type Side = (typeof SIDES)[number]
 
 /** A folder the user may take, or the reason it cannot be used. */
 export type FolderOffer = { path: string; problem: string | null }
@@ -57,5 +91,18 @@ export type AddResult = {
   unsupported: string[]
 }
 
+export type SendResult = {
+  sent: number
+  /** The names of the books that could not be sent. */
+  failed: string[]
+  /** The Kindle went away before the end. */
+  isCutOff: boolean
+}
+
 /** What main is busy with. */
-export type Activity = { label: string; done: number; total: number }
+export type Activity = {
+  label: string
+  done: number
+  total: number
+  canStop: boolean
+}

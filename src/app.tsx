@@ -6,7 +6,7 @@ import { useShortcut } from "@/lib/shortcuts"
 import { useAppliedTheme } from "@/lib/theme"
 import { DropZone } from "@/components/drop-zone"
 import { FirstRun } from "@/components/first-run"
-import { LibraryPage } from "@/components/library-page"
+import { EVERY_BOOK, LibraryPage } from "@/components/library-page"
 import { MissingLibrary } from "@/components/missing-library"
 import { SettingsDialog } from "@/components/settings/settings-dialog"
 import { ShelfSkeleton } from "@/components/shelf-skeleton"
@@ -15,9 +15,9 @@ import { Toolbar } from "@/components/toolbar"
 export const App = (): ReactElement => {
   const [isSettingsOpen, setSettingsOpen] = useState(false)
   const shelf = useShelf().data
-  const [query, setQuery] = useState("")
+  const [search, setSearch] = useState(EVERY_BOOK)
   // The new books say that they are in, so no search may hide them.
-  const addBooks = useAddBooks({ onAdded: () => setQuery("") })
+  const addBooks = useAddBooks({ onAdded: () => setSearch(EVERY_BOOK) })
   useAppliedTheme()
 
   const openSettings = (): void => setSettingsOpen(true)
@@ -49,9 +49,9 @@ export const App = (): ReactElement => {
     >
       {hasLibrary ? (
         <LibraryPage
-          books={shelf.books}
-          query={query}
-          onSearch={setQuery}
+          shelf={shelf}
+          search={search}
+          onSearch={setSearch}
           onAdd={chooseBooks}
           onOpenSettings={openSettings}
         />

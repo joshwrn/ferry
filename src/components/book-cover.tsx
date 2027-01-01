@@ -1,13 +1,8 @@
 import { useState, type ReactElement } from "react"
-import { TriangleAlertIcon } from "lucide-react"
 import type { Book } from "@shared/domain"
 
 import { cn } from "@/lib/utils"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
+import { BookMarks, marksOf } from "@/components/book-marks"
 
 /** Cloth for the books that have no cover. Each holds white text at 4.5:1 or better. */
 const CLOTHS = [
@@ -46,7 +41,8 @@ const PlainCover = ({
           dir="auto"
           className={cn(
             "line-clamp-5 text-left text-sm leading-snug font-medium wrap-anywhere",
-            book.problem && "pr-6",
+            marksOf(book).length > 0 && "pr-6",
+            marksOf(book).length > 1 && "pr-13",
           )}
         >
           {book.name}
@@ -59,7 +55,7 @@ const PlainCover = ({
   </span>
 )
 
-/** The cover of a book at 2:3, with what is wrong with the book in its corner. */
+/** The cover of a book at 2:3, with its marks in the corner. */
 export const BookCover = ({
   book,
   isSmall = false,
@@ -93,33 +89,13 @@ export const BookCover = ({
       ) : (
         <PlainCover book={book} isSmall={isSmall} />
       )}
-      {book.problem && !isSmall && <ProblemMark problem={book.problem} />}
+      {!isSmall && (
+        <BookMarks
+          book={book}
+          isOnCover
+          className="absolute top-1.5 right-1.5"
+        />
+      )}
     </span>
   )
 }
-
-export const ProblemMark = ({
-  problem,
-  className,
-}: {
-  problem: string
-  className?: string
-}): ReactElement => (
-  <Tooltip>
-    <TooltipTrigger
-      render={
-        <span
-          role="img"
-          aria-label={problem}
-          className={cn(
-            "absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-black/60 text-white",
-            className,
-          )}
-        />
-      }
-    >
-      <TriangleAlertIcon className="size-3.5" />
-    </TooltipTrigger>
-    <TooltipContent>{problem}</TooltipContent>
-  </Tooltip>
-)

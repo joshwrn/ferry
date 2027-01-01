@@ -22,7 +22,7 @@ export const pressShelfKey = (
   event: KeyboardEvent<HTMLElement>,
   books: Book[],
   selection: Selection,
-  onTrash: () => void,
+  trash: (() => void) | null,
 ): void => {
   if (event.defaultPrevented) return
   const list = event.currentTarget
@@ -48,6 +48,6 @@ export const pressShelfKey = (
     selection.clear()
   } else if (event.key === "Backspace" && event.metaKey) {
     event.preventDefault()
-    if (selection.books.length > 0) onTrash()
+    trash?.()
   }
 }

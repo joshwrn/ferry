@@ -12,11 +12,15 @@ let home: string
 let books: string
 
 const openShelf = (): Bookshelf =>
-  new Bookshelf(
-    new SettingsStore(path.join(home, "data")),
-    { onShelfChanged: () => {}, onActivity: () => {} },
+  new Bookshelf({
+    settings: new SettingsStore(path.join(home, "data")),
+    dataFolder: path.join(home, "data"),
+    onShelfChanged: () => {},
+    onActivity: () => {},
+    keepCover: async () => {},
     home,
-  )
+    volumes: path.join(home, "Volumes"),
+  })
 
 beforeEach(async () => {
   home = temporaryFolder()
@@ -32,8 +36,8 @@ it("has the books of a new folder at once, also when a scan was waiting", async 
   const longJob = Promise.withResolvers<void>()
   void runJob(() => longJob.promise)
   void shelf.scan()
-  shelf.offerLibraryFolder(books)
-  const shown = shelf.acceptLibraryFolder().then(() => shelf.getShelf())
+  shelf.offerFolder("library", books)
+  const shown = shelf.acceptFolder("library").then(() => shelf.getShelf())
   setTimeout(longJob.resolve, 50)
 
   expect((await shown).books).toHaveLength(1)
@@ -42,8 +46,8 @@ it("has the books of a new folder at once, also when a scan was waiting", async 
 it("finds a Library that comes back by itself", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
   const shelf = openShelf()
-  shelf.offerLibraryFolder(books)
-  await shelf.acceptLibraryFolder()
+  shelf.offerFolder("library", books)
+  await shelf.acceptFolder("library")
   renameSync(books, `${books} away`)
   await shelf.scan()
   expect((await shelf.getShelf()).libraryProblem).not.toBeNull()

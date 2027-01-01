@@ -22,6 +22,9 @@ bun run dev
 On the first launch the app asks where the books live, and offers to copy them in from calibre. Each book
 goes to `Author/Title/Title - Author.epub`. Calibre's own library is only read.
 
+Connect a Kindle with KOReader, and the app offers the folder that KOReader opens on. **Sync** sends every
+book that is missing there or has changed. It never deletes one.
+
 - `electron/`: the main process, which does all the work
 - `shared/`: the types and channels that both sides use
 - `src/`: the React app

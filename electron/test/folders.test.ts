@@ -3,11 +3,11 @@ import path from "node:path"
 
 import { beforeEach, describe, expect, it } from "vitest"
 
+import type { Side } from "../../shared/domain.ts"
 import {
   checkFolder,
   displayPath,
   findCalibreLibrary,
-  type Side,
   type Surroundings,
 } from "../folders.ts"
 import { temporaryFolder } from "./make-epub.ts"

@@ -8,10 +8,12 @@ import {
 } from "react"
 import type { Book } from "@shared/domain"
 
+import type { BookActions } from "@/lib/book-actions"
 import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
 import { cn } from "@/lib/utils"
-import { BookCover, ProblemMark } from "@/components/book-cover"
+import { BookCover } from "@/components/book-cover"
+import { BookMarks } from "@/components/book-marks"
 import { BookMenu } from "@/components/book-menu"
 
 export const VIEWS = ["grid", "list"] as const
@@ -55,25 +57,17 @@ const GridBook = ({
 
 /** The columns of the list. The series and the date give way when the list is narrow. */
 const LIST_COLUMNS =
-  "grid grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)] items-center gap-x-4 px-3 @2xl:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_6.5rem]"
+  "grid grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_3.25rem] items-center gap-x-4 px-3 @2xl:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_6.5rem_3.25rem]"
 
 const ListBook = ({ book }: { book: Book }): ReactElement => (
   <>
     <BookCover book={book} isSmall />
-    <span className="flex min-w-0 items-center gap-2">
-      <span
-        dir="auto"
-        title={book.name}
-        className="truncate text-left font-medium"
-      >
-        {book.name}
-      </span>
-      {book.problem && (
-        <ProblemMark
-          problem={book.problem}
-          className="static size-5 shrink-0 bg-transparent text-warning-foreground"
-        />
-      )}
+    <span
+      dir="auto"
+      title={book.name}
+      className="truncate text-left font-medium"
+    >
+      {book.name}
     </span>
     <span className="truncate text-muted-foreground">
       {book.details.authors.join(", ")}
@@ -84,6 +78,7 @@ const ListBook = ({ book }: { book: Book }): ReactElement => (
     <span className="hidden text-right text-muted-foreground tabular-nums @2xl:block">
       {DATE.format(book.addedAt)}
     </span>
+    <BookMarks book={book} className="justify-end" />
   </>
 )
 
@@ -97,6 +92,7 @@ const ListHeader = (): ReactElement => (
     <span>Author</span>
     <span className="hidden @2xl:block">Series</span>
     <span className="hidden text-right @2xl:block">Added</span>
+    <span />
   </div>
 )
 
@@ -169,7 +165,7 @@ export const BookList = ({
   selection,
   freshIds,
   onSettled,
-  onTrash,
+  actions,
 }: {
   books: Book[]
   view: View
@@ -179,7 +175,7 @@ export const BookList = ({
   /** The books that have just come in, which arrive with a movement. */
   freshIds: ReadonlySet<number>
   onSettled: (id: number) => void
-  onTrash: () => void
+  actions: BookActions
 }): ReactElement => {
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -212,7 +208,7 @@ export const BookList = ({
   }, [hasNew])
 
   return (
-    <BookMenu books={selection.books} onTrash={onTrash}>
+    <BookMenu books={selection.books} actions={actions}>
       <div
         ref={scroller}
         className="@container min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-6 pt-2 pb-8"
@@ -234,7 +230,9 @@ export const BookList = ({
           role="listbox"
           aria-label="Books"
           aria-multiselectable="true"
-          onKeyDown={(event) => pressShelfKey(event, books, selection, onTrash)}
+          onKeyDown={(event) =>
+            pressShelfKey(event, books, selection, actions.trash)
+          }
           className={cn(
             "grid",
             view === "grid"

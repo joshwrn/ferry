@@ -2,13 +2,8 @@ import { useMutation, type UseMutationResult } from "@tanstack/react-query"
 import type { AddResult } from "@shared/domain"
 
 import { countBooks } from "@/lib/count-books"
+import { listNames } from "@/lib/list-names"
 import { toast } from "@/components/ui/toast"
-
-const listNames = (names: string[]): string => {
-  const shown = names.slice(0, 3).map((name) => `“${name}”`)
-  const more = names.length - shown.length
-  return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ")
-}
 
 /** What to tell the user about the books that were not added, or null when every book was. The ones
  * that were added are on the screen, and need no message. */

@@ -8,9 +8,11 @@ import {
 } from "electron"
 import { z } from "zod"
 
-import { THEMES } from "../shared/domain.ts"
+import { SIDES, THEMES, type Side } from "../shared/domain.ts"
 import { CHANNELS, type Events, type Requests } from "../shared/ipc.ts"
 import type { Bookshelf } from "./bookshelf.ts"
+import { ejectVolume } from "./eject.ts"
+import { VOLUMES } from "./kindle.ts"
 import type { SettingsStore } from "./settings.ts"
 
 type Answer<TName extends keyof Requests> = Awaited<ReturnType<Requests[TName]>>
@@ -38,6 +40,21 @@ const pickPaths = async (options: OpenDialogOptions): Promise<string[]> => {
 }
 
 const Id = z.number().int()
+const Ids = z.array(Id)
+
+const FOLDER_DIALOGS: Record<Side, OpenDialogOptions> = {
+  library: {
+    message: "Choose the folder for your books.",
+    buttonLabel: "Choose",
+    properties: ["openDirectory", "createDirectory"],
+  },
+  kindle: {
+    message: "Choose the folder on your Kindle that holds its books.",
+    buttonLabel: "Choose",
+    defaultPath: VOLUMES,
+    properties: ["openDirectory"],
+  },
+}
 
 export const registerIpc = (
   settings: SettingsStore,
@@ -57,15 +74,15 @@ export const registerIpc = (
 
   handle("getShelf", () => bookshelf.getShelf())
   handle("getSetup", () => bookshelf.getSetup())
-  handle("chooseLibraryFolder", async () => {
-    const [folder] = await pickPaths({
-      message: "Choose the folder for your books.",
-      buttonLabel: "Choose",
-      properties: ["openDirectory", "createDirectory"],
-    })
-    return folder ? bookshelf.offerLibraryFolder(folder) : null
+  handle("chooseFolder", async (value) => {
+    const side = z.enum(SIDES).parse(value)
+    const [folder] = await pickPaths(FOLDER_DIALOGS[side])
+    return folder ? bookshelf.offerFolder(side, folder) : null
   })
-  handle("acceptLibraryFolder", () => bookshelf.acceptLibraryFolder())
+  handle("acceptFolder", (value) =>
+    bookshelf.acceptFolder(z.enum(SIDES).parse(value)),
+  )
+  handle("acceptFoundKindle", () => bookshelf.acceptFoundKindle())
   handle("addFromCalibre", () => bookshelf.addFromCalibre())
   handle("chooseBooks", async () => {
     const sources = await pickPaths({
@@ -80,10 +97,19 @@ export const registerIpc = (
     bookshelf.add(z.array(z.string()).parse(value)),
   )
   handle("trashBooks", (value) =>
-    bookshelf.trash(z.array(Id).parse(value), (file) => shell.trashItem(file)),
+    bookshelf.trash(Ids.parse(value), (file) => shell.trashItem(file)),
   )
   handle("showInFinder", (value) => {
     const file = bookshelf.findFile(Id.parse(value))
     if (file) shell.showItemInFolder(file.path)
   })
+
+  handle("sync", () => bookshelf.sync())
+  handle("sendToKindle", (value) => bookshelf.sendToKindle(Ids.parse(value)))
+  handle("replaceOnKindle", (value) =>
+    bookshelf.replaceOnKindle(Id.parse(value)),
+  )
+  handle("stopSending", () => bookshelf.stopSending())
+  handle("addFromKindle", (value) => bookshelf.addFromKindle(Ids.parse(value)))
+  handle("ejectKindle", () => bookshelf.ejectKindle(ejectVolume))
 }

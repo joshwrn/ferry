@@ -1,7 +1,15 @@
 import type { ReactElement, ReactNode } from "react"
-import { FolderSearchIcon, Trash2Icon } from "lucide-react"
+import {
+  FolderSearchIcon,
+  LibraryBigIcon,
+  ReplaceIcon,
+  SendIcon,
+  Trash2Icon,
+  type LucideIcon,
+} from "lucide-react"
 import type { Book } from "@shared/domain"
 
+import type { BookAction, BookActions } from "@/lib/book-actions"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -11,17 +19,44 @@ import {
 } from "@/components/ui/context-menu"
 import { Kbd } from "@/components/ui/kbd"
 
-/** The right-click menu of the selected books. */
+const Item = ({
+  icon: Icon,
+  action,
+  variant,
+  keys,
+  children,
+}: {
+  icon: LucideIcon
+  action: BookAction | null
+  variant?: "destructive"
+  keys?: string
+  children: string
+}): ReactElement => (
+  <ContextMenuItem
+    variant={variant}
+    disabled={action === null}
+    onClick={() => action?.()}
+  >
+    <Icon />
+    {children}
+    {keys && <Kbd keys={keys} className="ml-auto" />}
+  </ContextMenuItem>
+)
+
+/** The right-click menu of the selected books. What cannot be done now is there and off. What makes no
+ * sense for these books is not there. */
 export const BookMenu = ({
   books,
-  onTrash,
+  actions,
   children,
 }: {
   books: Book[]
-  onTrash: () => void
+  actions: BookActions
   children: ReactNode
 }): ReactElement => {
-  const [first] = books
+  const has = (isWanted: (state: Book["state"]) => boolean): boolean =>
+    books.some(({ state }) => isWanted(state))
+  const isInLibrary = has((state) => state !== "onlyOnKindle")
 
   return (
     <ContextMenu>
@@ -29,19 +64,37 @@ export const BookMenu = ({
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem
-          disabled={books.length !== 1}
-          onClick={() => first && window.api.showInFinder(first.id)}
-        >
-          <FolderSearchIcon />
+        {isInLibrary && (
+          <Item icon={SendIcon} action={actions.send}>
+            Send to Kindle
+          </Item>
+        )}
+        {has((state) => state === "otherEdition") && (
+          <Item icon={ReplaceIcon} action={actions.replace}>
+            Replace the Kindle’s copy…
+          </Item>
+        )}
+        {has((state) => state === "onlyOnKindle") && (
+          <Item icon={LibraryBigIcon} action={actions.addToLibrary}>
+            Add to Library
+          </Item>
+        )}
+        <Item icon={FolderSearchIcon} action={actions.showInFinder}>
           Show in Finder
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem variant="destructive" onClick={onTrash}>
-          <Trash2Icon />
-          Move to Trash…
-          <Kbd keys="Mod-Backspace" className="ml-auto" />
-        </ContextMenuItem>
+        </Item>
+        {isInLibrary && (
+          <>
+            <ContextMenuSeparator />
+            <Item
+              icon={Trash2Icon}
+              variant="destructive"
+              action={actions.trash}
+              keys="Mod-Backspace"
+            >
+              Move to Trash…
+            </Item>
+          </>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   )
