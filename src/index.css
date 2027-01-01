@@ -10,6 +10,12 @@
   --font-sans: 'Geist Variable', sans-serif;
   /* The edge a surface gets instead of a border. Its value is per theme. */
   --shadow-edge: var(--edge);
+  /* The light in the rim of a blue button. It stays at the edge, so that the text is on the plain blue. */
+  --shadow-glass:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.18),
+    inset 1px 1.5px 1px -0.5px rgb(255 255 255 / 0.5),
+    inset -1px -1.5px 1px -0.5px rgb(255 255 255 / 0.3),
+    inset 0 0 8px rgb(255 255 255 / 0.2);
   --color-page-surface: var(--page-surface);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -156,7 +162,8 @@
     -electron-corner-smoothing: system-ui;
   }
   /* The same curve pinches the ends of a pill. */
-  .rounded-full {
+  .rounded-full,
+  .rounded-full::after {
     -electron-corner-smoothing: 0%;
   }
   html {

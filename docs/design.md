@@ -44,7 +44,10 @@ radius.
   The toolbar, a page, a panel and a dialog each have one blue button at most.
 - **A button is a pill** (`rounded-full`), and so is the search field. The fields of a form keep
   `rounded-lg`, because a pill does not suit a field with several lines.
-- **Both are flat.** A button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
+- **The blue button is glass**, as on macOS: `shadow-glass` puts light in its rim, most at the top left and the
+  bottom right. The light stays at the edge, because the text needs the plain blue behind it. It goes while the
+  button has the focus.
+- **The rest is flat.** A button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
 - **A long text is text until the user clicks in it** (`description-field.tsx`). Then the box of a field opens
   around it, and no letter moves. It is cut after six lines, with "Read more" below it.
 
@@ -66,8 +69,8 @@ radius.
 
 A surface is closed by **light, not a drawn line**. `shadow-edge` (defined as `--shadow-edge`
 in `index.css`) is the one edge treatment. Reach for it wherever an element would otherwise carry
-`border border-border` on a filled background: cards, rows, the cover of a book. Buttons and fields are
-flat, and do not use it.
+`border border-border` on a filled background: cards, rows, the cover of a book. Buttons and fields
+do not use it.
 
 **It flips per theme** (`--edge` in `:root` and `.dark`), because the same trick does not work in
 both. On dark the edge is drawn *into* the surface with light: a white rim and a white inset ring. On
