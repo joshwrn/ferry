@@ -1,4 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from "react"
+import { Loader2Icon } from "lucide-react"
 import type { Book } from "@shared/domain"
 
 import type { Changes } from "@/lib/details-values"
@@ -14,7 +15,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Skeleton } from "@/components/ui/skeleton"
 
 const USE_TEXTS = ["Use details", "Use 1 detail"]
 
@@ -67,11 +67,18 @@ const Row = ({
   </label>
 )
 
+/** calibre says nothing until it is done, so there is no progress to show. */
 const Searching = (): ReactElement => (
-  <div role="status" aria-label="Searching" className="flex flex-col gap-4">
-    {["w-1/2", "w-2/3", "w-5/6", "w-1/3"].map((width) => (
-      <Skeleton key={width} className={`h-4 ${width}`} />
-    ))}
+  <div role="status" className="flex flex-col items-center py-14 text-center">
+    <Loader2Icon
+      aria-hidden
+      className="mb-4 size-6 animate-spin text-muted-foreground"
+      strokeWidth={1.5}
+    />
+    <p>Searching Google and Open Library…</p>
+    <p className="text-xs text-muted-foreground">
+      This usually takes 10 to 20 seconds.
+    </p>
   </div>
 )
 
@@ -136,10 +143,11 @@ const LookUpContent = ({
         <DialogTitle className="leading-snug wrap-anywhere">
           Look up “{book.name}”
         </DialogTitle>
-        <DialogDescription>
-          Searches Google and Open Library.
-          {hasFindings && " What it finds is often another edition."}
-        </DialogDescription>
+        {hasFindings && (
+          <DialogDescription>
+            From Google and Open Library. It is often another edition.
+          </DialogDescription>
+        )}
       </DialogHeader>
       {renderResult()}
       <DialogFooter>

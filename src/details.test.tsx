@@ -491,10 +491,25 @@ describe("A Sync", () => {
   )
 })
 
+describe("Opening a book in another app", () => {
+  it("saves it first", async () => {
+    const { api, user } = await openDetails()
+    const disk = Promise.withResolvers<void>()
+    api.updateBook.mockReturnValueOnce(disk.promise)
+    await user.type(field("Title"), " II")
+    await user.click(button("Open in default app") as HTMLElement)
+    expect(api.updateBook).toHaveBeenCalledOnce()
+    expect(api.openBook).not.toHaveBeenCalled()
+
+    await act(async () => disk.resolve())
+    await waitFor(() => expect(api.openBook).toHaveBeenCalledWith(1))
+  })
+})
+
 describe("A new cover", () => {
   const PICTURE = new File(["x"], "cover.png", { type: "image/png" })
-  const paste = (types: string[], files: File[]): boolean => {
-    const clipboardData = { types, files, getData: () => "text" }
+  const paste = (types: string[], files: File[], text = "text"): boolean => {
+    const clipboardData = { types, files, getData: () => text }
     return !fireEvent.paste(document.activeElement ?? document.body, {
       clipboardData,
     })
@@ -521,9 +536,76 @@ describe("A new cover", () => {
     expect(paste(["text/plain", "Files"], [PICTURE])).toBe(false)
   })
 
+  it("can come with its own address, as Safari copies it", async () => {
+    await openDetails()
+    expect(
+      paste(["text/plain", "Files"], [PICTURE], "https://example.com/a.png"),
+    ).toBe(true)
+    expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
+  })
+
+  const dropFromWebsite = (data: Record<string, string>): void => {
+    const dataTransfer = {
+      types: Object.keys(data),
+      files: [],
+      getData: (type: string) =>
+        data[type === "URL" ? "text/uri-list" : type] ?? "",
+    }
+    const cover = button("Change the cover") as HTMLElement
+    // Chromium drops only on what has taken the drag.
+    expect(fireEvent.dragOver(cover, { dataTransfer })).toBe(false)
+    fireEvent.drop(cover, { dataTransfer })
+  }
+
+  it.each([
+    [
+      "of the picture, and not of the link around it",
+      {
+        "text/uri-list": "https://example.com/book",
+        "text/html":
+          '<a href="/book"><img src="https://example.com/a.png"></a>',
+      },
+    ],
+    [
+      "of the drag, when the page has only half of one",
+      {
+        "text/uri-list": "https://example.com/a.png",
+        "text/html": '<img src="/a.png">',
+      },
+    ],
+    ["of the drag alone", { "text/uri-list": "https://example.com/a.png" }],
+  ])("is downloaded from the address %s", async (_which, data) => {
+    const { api } = await openDetails()
+    const website = Promise.withResolvers<Uint8Array>()
+    api.downloadPicture.mockReturnValueOnce(website.promise)
+    dropFromWebsite(data)
+
+    expect(await screen.findByText("Downloading…")).toBeVisible()
+    await act(async () => website.resolve(new Uint8Array([7])))
+    expect(await screen.findByRole("button", { name: /^Save/ })).toBeVisible()
+    expect(screen.queryByText("Downloading…")).toBeNull()
+    expect(api.downloadPicture).toHaveBeenCalledExactlyOnceWith(
+      "https://example.com/a.png",
+    )
+  })
+
+  it("says so when the website does not give it", async () => {
+    const { api } = await openDetails()
+    api.downloadPicture.mockRejectedValueOnce(new Error("Not downloaded."))
+    dropFromWebsite({ "text/uri-list": "https://example.com/a.png" })
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Not downloaded.",
+    )
+  })
+
   it("is dropped on the old one, and is no new book", async () => {
     const { api } = await openDetails()
-    const dataTransfer = { types: ["Files"], files: [PICTURE] }
+    const dataTransfer = {
+      types: ["Files"],
+      files: [PICTURE],
+      getData: () => "",
+    }
     const cover = button("Change the cover") as HTMLElement
     // The pointer comes over the page first.
     fireEvent.dragOver(book("Dune"), { dataTransfer })

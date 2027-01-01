@@ -3,6 +3,7 @@ import {
   dialog,
   ipcMain,
   nativeTheme,
+  net,
   shell,
   type OpenDialogOptions,
 } from "electron"
@@ -20,6 +21,7 @@ import { BOOK_FORMATS } from "./book-files.ts"
 import type { Bookshelf } from "./bookshelf.ts"
 import { ejectVolume } from "./eject.ts"
 import { VOLUMES } from "./kindle.ts"
+import { downloadPicture } from "./picture.ts"
 import type { SettingsStore } from "./settings.ts"
 
 type Answer<TName extends keyof Requests> = Awaited<ReturnType<Requests[TName]>>
@@ -128,11 +130,19 @@ export const registerIpc = (
     const { id, edit } = UpdateBook.parse(value)
     return bookshelf.update(id, edit)
   })
+  handle("downloadPicture", (value) =>
+    downloadPicture(z.string().parse(value), net.fetch),
+  )
   handle("lookUp", (value) => bookshelf.lookUp(Id.parse(value)))
   handle("fillIn", (value) => bookshelf.fillIn(Ids.parse(value)))
   handle("trashBooks", (value) =>
     bookshelf.trash(Ids.parse(value), (file) => shell.trashItem(file)),
   )
+  handle("openBook", async (value) => {
+    const file = bookshelf.findFile(Id.parse(value))
+    if (file && (await shell.openPath(file.path)) !== "")
+      throw new Error("macOS could not open this book.")
+  })
   handle("showInFinder", (value) => {
     const file = bookshelf.findFile(Id.parse(value))
     if (file) shell.showItemInFolder(file.path)
