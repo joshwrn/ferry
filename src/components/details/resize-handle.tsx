@@ -1,4 +1,4 @@
-import type { ReactElement } from "react"
+import { useRef, type ReactElement } from "react"
 
 import { MIN_WIDTH, widestPanel } from "@/lib/panel-width"
 
@@ -14,6 +14,9 @@ export const ResizeHandle = ({
   onResize: (width: number) => void
   onReset: () => void
 }): ReactElement => {
+  // The right edge of the panel, as seen from the pointer. The pointer is rarely on the exact edge when it
+  // takes hold, and the panel would jump there.
+  const right = useRef(0)
   const widest = widestPanel()
   // A narrow window shows less than the stored width, and a step from that one would seem to do nothing.
   const shownWidth = Math.min(width, widest)
@@ -33,10 +36,11 @@ export const ResizeHandle = ({
         // Or the drag would select text, and take the keyboard from a field.
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
+        right.current = event.clientX + shownWidth
       }}
       onPointerMove={(event) => {
         if (event.currentTarget.hasPointerCapture(event.pointerId))
-          onResize(window.innerWidth - event.clientX)
+          onResize(right.current - event.clientX)
       }}
       onDoubleClick={onReset}
       onKeyDown={(event) => {
