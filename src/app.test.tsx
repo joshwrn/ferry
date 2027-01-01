@@ -152,7 +152,7 @@ describe("The selection", () => {
     await user.keyboard("{Shift>}{ArrowRight}{/Shift}")
     expect(selected()).toEqual(["Dune", "Les Misérables"])
 
-    await user.keyboard("{Escape}")
+    await user.keyboard("{Escape}{Escape}")
     expect(selected()).toEqual([])
   })
 
@@ -485,7 +485,7 @@ describe("The Kindle", () => {
     expect(titles()).toEqual(["Book 1"])
     await user.click(button(/^1 finished/))
     expect(titles()).toEqual(["Book 2"])
-    await user.dblClick(book("Book 2"))
+    await user.click(book("Book 2"))
     const panel = screen.getByRole("complementary")
     expect(within(panel).getByText("Finished")).toBeVisible()
     expect(within(panel).getByText("Read for 27 h")).toBeVisible()

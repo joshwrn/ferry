@@ -23,7 +23,16 @@ export const pressShelfKey = (
   event: KeyboardEvent<HTMLElement>,
   books: Book[],
   selection: Selection,
-  { onOpen, onTrash }: { onOpen: () => void; onTrash: (() => void) | null },
+  {
+    onOpen,
+    onEscape,
+    onTrash,
+  }: {
+    onOpen: () => void
+    /** Takes Escape while the details are open. Null while they are not, and then it clears the selection. */
+    onEscape: (() => void) | null
+    onTrash: (() => void) | null
+  },
 ): void => {
   if (event.defaultPrevented) return
   const list = event.currentTarget
@@ -51,7 +60,8 @@ export const pressShelfKey = (
     selection.selectAll()
   } else if (event.key === "Escape") {
     event.preventDefault()
-    selection.clear()
+    if (onEscape) onEscape()
+    else selection.clear()
   } else if (event.key === "Backspace" && event.metaKey) {
     event.preventDefault()
     onTrash?.()

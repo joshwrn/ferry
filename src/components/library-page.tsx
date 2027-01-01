@@ -158,7 +158,10 @@ export const LibraryPage = ({
         onSettled={settle}
         commands={commands}
         isBesidePanel={editor.isOpen}
+        panel={editor.panel}
+        onShow={editor.show}
         onOpen={editor.open}
+        onEscape={editor.escape}
         onTrash={actions.trash}
       />
     )
@@ -190,15 +193,20 @@ export const LibraryPage = ({
         }}
         onOpenSettings={onOpenSettings}
       />
-      <div className="flex min-h-0 flex-1">
+      <div
+        className="flex min-h-0 flex-1"
+        // Only the place of a panel that is still sliding in or out. A click there would take the keyboard from the
+        // book.
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) event.preventDefault()
+        }}
+      >
         <main className="flex min-w-0 flex-1 flex-col">{renderBooks()}</main>
-        {editor.isOpen && (
-          <DetailsPanel
-            books={selection.books}
-            commands={commands}
-            editor={editor}
-          />
-        )}
+        <DetailsPanel
+          books={selection.books}
+          commands={commands}
+          editor={editor}
+        />
       </div>
       <StatusBar
         books={books}

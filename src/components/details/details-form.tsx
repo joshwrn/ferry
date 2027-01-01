@@ -38,12 +38,20 @@ export const DetailsForm = ({
   children: ReactNode
 }): ReactElement => {
   const { form, handle, isSaving, newCover } = useDetailsForm(book, editor)
-  useImperativeHandle(editor.form, () => ({
+  const escape = (): boolean => {
+    if (!form.formState.isDirty && !newCover.isDownloading) return false
+    // What is on its way into the book can no longer be dropped.
+    if (!isSaving) handle.discard()
+    return true
+  }
+  // A form that slides out has been left, and nobody may save it again or put an edit back in it.
+  useImperativeHandle(editor.isOpen ? editor.form : null, () => ({
     ...handle,
     // At once, and not later as `setFocus` does, which would take the keyboard from a dialog that opens
     // after it.
     focus: () =>
       element.current?.querySelector<HTMLElement>("[name=title]")?.focus(),
+    escape,
   }))
   const element = useRef<HTMLFormElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -87,10 +95,8 @@ export const DetailsForm = ({
   }
   const pressKey = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return
-    if (event.key === "Escape" && (isDirty || newCover.isDownloading)) {
-      event.preventDefault()
-      // What is on its way into the book can no longer be dropped.
-      if (!isSaving) handle.discard()
+    if (event.key === "Escape") {
+      if (escape()) event.preventDefault()
     } else if (shortcutPressed(event.nativeEvent) === SHORTCUTS.save) {
       event.preventDefault()
       save()

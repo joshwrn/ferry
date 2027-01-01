@@ -95,7 +95,7 @@ describe("Looking up a book", () => {
 
   it("saves what was typed first, and does not search when that fails", async () => {
     const main = await open()
-    await main.user.dblClick(book("Emma"))
+    await main.user.click(book("Emma"))
     main.api.updateBook.mockRejectedValueOnce(new Error("The disk is full."))
     await main.user.type(screen.getByRole("textbox", { name: "Title" }), "!")
     await main.user.click(screen.getByRole("button", { name: /^Look up/ }))

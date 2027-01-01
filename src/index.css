@@ -210,7 +210,33 @@
   initial-value: 0px;
 }
 
+/* How much of the panel with the details is on the screen, from 0 to 1. It has a type for the same reason. The
+ * width itself has no transition, because then the edge would lag behind the pointer that drags it. */
+@property --panel-shown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 @layer utilities {
+  .slide-panel {
+    width: calc(var(--panel-shown) * var(--panel-width));
+    flex-shrink: 0;
+    /* Not `hidden`, which the focus in a field could still scroll. The margin is for the handle, which sticks
+       out at the left. */
+    overflow: clip;
+    overflow-clip-margin: 2px;
+    /* It takes no click until it is there. The second click of a double click on a book would hit one of its
+       buttons. */
+    transition:
+      --panel-shown 0.35s var(--ease-spring),
+      pointer-events 0s 0.35s allow-discrete;
+    &[inert] {
+      --panel-shown: 0;
+      pointer-events: none;
+    }
+  }
+
   @keyframes fade-top {
     to {
       --fade: 0.75rem;
@@ -292,6 +318,9 @@ body[data-scrim-open] .drag-region {
   }
   .animate-check-pop {
     animation: fade-in 0.12s ease both;
+  }
+  .slide-panel {
+    transition: pointer-events 0s 0.35s allow-discrete;
   }
   @keyframes fade-in {
     from {

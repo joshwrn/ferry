@@ -31,7 +31,7 @@ goes to `Author/Title/Title - Author.epub`. Calibre's own library is only read.
 Connect a Kindle with KOReader, and the app offers the folder that KOReader opens on. **Sync** sends every
 book that is missing there or has changed. It never deletes one.
 
-Double-click a book to edit its details and its cover. They are saved in the EPUB itself, and the next Sync
+Click a book to edit its details and its cover. They are saved in the EPUB itself, and the next Sync
 sends them to the Kindle. For a new cover, click the old one, drop a picture on it (from Finder or from a
 website), or paste one.
 
