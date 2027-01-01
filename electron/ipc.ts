@@ -156,7 +156,7 @@ export const registerIpc = (
   )
   handle("addFromKindle", (value) => bookshelf.addFromKindle(Ids.parse(value)))
   handle("openKindle", async () => {
-    const problem = await shell.openPath(bookshelf.findKindle())
+    const problem = await shell.openPath(bookshelf.kindlePath())
     if (problem) throw new Error("macOS could not open the Kindle.")
   })
   handle("ejectKindle", () => bookshelf.ejectKindle(ejectVolume))

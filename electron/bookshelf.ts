@@ -310,7 +310,7 @@ export class Bookshelf {
   }
 
   /** Where Finder shows the Kindle: its disk, or the chosen folder when that is on the Mac. */
-  public findKindle(): string {
+  public kindlePath(): string {
     if (!this.kindle) throw new Error("There is no Kindle yet.")
     return this.kindle.volume ?? this.kindle.folder
   }

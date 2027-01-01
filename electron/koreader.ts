@@ -1,4 +1,4 @@
-import { copyFile, readdir, readFile, rm, stat } from "node:fs/promises"
+import { copyFile, readFile, rm, stat } from "node:fs/promises"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
@@ -59,26 +59,15 @@ const readTable = async (file: string): Promise<LuaTable | null> => {
 export const readSidecar = async (bookPath: string): Promise<Sidecar> => {
   const { dir, name, ext } = path.parse(bookPath)
   const folder = path.join(dir, `${name}.sdr`)
-  const names = await readdir(folder).catch((error: unknown) => {
-    if (isDiskGone(error)) throw error
-    return []
-  })
-  const sidecar: Sidecar = {
-    reading: null,
-    md5: null,
-  }
-  if (names.length === 0) return sidecar
-
   const file = path.join(folder, `metadata${ext}.lua`)
   // KOReader writes the file in place, so a Kindle that lost its power can have half of it.
   const table = (await readTable(file)) ?? (await readTable(`${file}.old`))
-  if (!table) return sidecar
+  if (!table) return { reading: null, md5: null }
   const summary = table.get("summary")
   const status = summary instanceof Map ? summary.get("status") : null
   const percent = table.get("percent_finished")
   const md5 = table.get("partial_md5_checksum")
   return {
-    ...sidecar,
     reading: {
       status: STATUSES.get(status) ?? "reading",
       progress:

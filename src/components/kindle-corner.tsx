@@ -46,13 +46,19 @@ export const KindleCorner = ({
   const text = describe(kindle)
 
   return (
-    <span className="flex items-center gap-1">
+    <span
+      className={cn(
+        "flex items-center gap-1",
+        // The text of the last button, and not its edge, is in line with the covers.
+        kindle.isConnected && "-mr-2.5",
+      )}
+    >
       {kindle.isConnected ? (
         <Button
           variant="ghost"
           size="xs"
           title={kindle.problem ?? "Open in Finder"}
-          className={cn("min-w-0 shrink", !kindle.canEject && "-mr-2.5")}
+          className="min-w-0 shrink"
           onClick={() => open.mutate()}
         >
           <TabletIcon />
@@ -79,8 +85,6 @@ export const KindleCorner = ({
         <Button
           variant="ghost"
           size="xs"
-          // Its text, and not its edge, is in line with the covers.
-          className="-mr-2.5"
           disabled={eject.isPending}
           onClick={() => eject.mutate()}
         >

@@ -34,7 +34,7 @@ export const KINDLE_MARKS: Record<BookState, Mark | null> = {
   onlyOnKindle: { icon: TabletIcon, label: "Only on your Kindle" },
 }
 
-/** What a cover says nothing about, because there is nothing to do. */
+/** These get no mark. The Library and the Kindle both have the book, and a Sync sends nothing. */
 const QUIET_STATES: BookState[] = ["synced", "otherEdition"]
 
 export const marksOf = ({ state, problem }: Book): Mark[] => {

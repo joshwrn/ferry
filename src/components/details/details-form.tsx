@@ -48,6 +48,7 @@ export const DetailsForm = ({
       element.current?.querySelector<HTMLElement>("[name=title]")?.focus(),
   }))
   const element = useRef<HTMLFormElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   const { control } = form
   const { errors, isDirty, dirtyFields } = form.formState
   const cover = useWatch({ control, name: "cover" })
@@ -68,10 +69,19 @@ export const DetailsForm = ({
 
   useLayoutEffect(() => {
     // The bar with Save and the messages take room, and would cover the field that the user is in.
+    const focused = document.activeElement
     const field =
-      document.activeElement?.closest(FIELD) ??
+      focused?.closest(FIELD) ??
       element.current?.querySelector("[aria-invalid=true]")?.closest(FIELD)
-    void field?.scrollIntoView({ block: "nearest" })
+    if (!field || !scroller.current) return
+    if (field.clientHeight <= scroller.current.clientHeight) {
+      void field.scrollIntoView({ block: "nearest" })
+    } else if (errors.root && focused instanceof HTMLTextAreaElement) {
+      // Its edges say nothing about where the user is. Chromium scrolls to the caret when a field takes the
+      // focus, and after each letter.
+      focused.blur()
+      focused.focus()
+    }
   }, [isDirty, Object.keys(errors).join()])
 
   const save = (): void => {
@@ -104,7 +114,10 @@ export const DetailsForm = ({
           save()
         }}
       >
-        <div className="flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-5 pt-3 pb-6">
+        <div
+          ref={scroller}
+          className="flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-5 pt-3 pb-6"
+        >
           {coverType && !isReadOnly ? (
             <CoverField
               book={book}

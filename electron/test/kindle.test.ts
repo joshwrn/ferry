@@ -516,9 +516,12 @@ it("ejects only after the job before it", async () => {
 it.each([
   ["/Volumes/No such Kindle/koreader/books", "/Volumes/No such Kindle"],
   ["/Users/me/Kindle books", "/Users/me/Kindle books"],
-])("is in Finder the disk of %s, if it has one", (kindleFolder, place) => {
-  expect(openShelf({ kindleFolder }).findKindle()).toBe(place)
-})
+])(
+  "opens the disk of %s in Finder, or the folder when it is on the Mac",
+  (kindleFolder, place) => {
+    expect(openShelf({ kindleFolder }).kindlePath()).toBe(place)
+  },
+)
 
 describe("Finding the folder of a Kindle", () => {
   const write = (settings: string): void => {

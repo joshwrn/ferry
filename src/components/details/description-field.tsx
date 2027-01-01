@@ -5,7 +5,6 @@ import {
   type ComponentProps,
   type ReactElement,
 } from "react"
-import { flushSync } from "react-dom"
 import type { Control } from "react-hook-form"
 
 import type { DetailsValues } from "@/lib/details-values"
@@ -20,9 +19,9 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 
 /** Six lines, in pixels. */
-const SHORT = 136
+const CUT_HEIGHT = 136
 /** A button that shows two more lines is not worth its place. */
-const LONG = SHORT + 40
+const MAX_UNCUT_HEIGHT = CUT_HEIGHT + 40
 
 /** Text until the user clicks in it, and then a field. It is one element, so the click puts the caret where
  * it lands. */
@@ -32,19 +31,26 @@ const QuietTextarea = ({
   ...props
 }: ComponentProps<typeof Textarea>): ReactElement => {
   const element = useRef<HTMLTextAreaElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
   const [isLong, setIsLong] = useState(false)
   // Leaving the field does not shorten it. What is below would move away under the click that left it.
   const [isWhole, setIsWhole] = useState(false)
   const isCut = isLong && !isWhole
 
-  // The height of the text is the same when it is cut.
   useLayoutEffect(() => {
-    setIsLong((element.current?.scrollHeight ?? 0) > LONG)
+    const field = element.current
+    if (!field) return
+    // `scrollHeight` includes what `maxHeight` hides, so a cut text is measured whole.
+    const isNowLong = field.scrollHeight > MAX_UNCUT_HEIGHT
+    setIsLong(isNowLong)
+    // The button goes, and would take the keyboard along.
+    if (!isNowLong && document.activeElement === toggle.current)
+      field.form?.focus()
   }, [props.value])
 
   const showLess = (): void => {
-    flushSync(() => setIsWhole(false))
     element.current?.labels[0]?.scrollIntoView({ block: "nearest" })
+    setIsWhole(false)
   }
 
   return (
@@ -56,7 +62,7 @@ const QuietTextarea = ({
           if (typeof ref === "function") ref(node)
         }}
         onFocus={() => setIsWhole(true)}
-        style={{ maxHeight: isCut ? SHORT : undefined }}
+        style={{ maxHeight: isCut ? CUT_HEIGHT : undefined }}
         className={cn(
           // The text is in line with the label, and the box opens around it.
           "-mx-[11px] min-h-0 w-[calc(100%+22px)] resize-none border-transparent dark:bg-transparent dark:focus:bg-input/45",
@@ -70,6 +76,7 @@ const QuietTextarea = ({
       />
       {isLong && (
         <button
+          ref={toggle}
           type="button"
           aria-expanded={isWhole}
           className="self-start rounded-md text-xs font-medium hover:underline"
