@@ -116,7 +116,9 @@ export const DetailsForm = ({
       >
         <div
           ref={scroller}
-          className="flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-5 pt-3 pb-6"
+          // The gutter is for scrollbars that are always there. One that comes as the description opens would
+          // wrap its text anew.
+          className="flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-5 pt-3 pb-6"
         >
           {coverType && !isReadOnly ? (
             <CoverField

@@ -57,7 +57,8 @@ export const KindleCorner = ({
         <Button
           variant="ghost"
           size="xs"
-          title={kindle.problem ?? "Open in Finder"}
+          // The text gives way in a narrow window.
+          title={`${kindle.problem ?? text}\nOpen in Finder`}
           className="min-w-0 shrink"
           onClick={() => open.mutate()}
         >
