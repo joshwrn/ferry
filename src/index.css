@@ -10,8 +10,12 @@
   --font-sans: 'Geist Variable', sans-serif;
   /* The edge a surface gets instead of a border. Its value is per theme. */
   --shadow-edge: var(--edge);
-  /* The light in the rim of a blue button. Its value is per theme. */
-  --shadow-glass: var(--glass);
+  /* The light in the rim of a blue button. It is a thin line, because light behind the white text would take
+     the contrast below 4.5:1. */
+  --shadow-glass:
+    inset 0 0 0 0.5px rgb(150 228 255 / 0.35),
+    inset 0.75px 0.75px 0.5px 0 rgb(150 228 255 / 0.75),
+    inset -0.75px -0.75px 0.5px 0 rgb(150 228 255 / 0.6);
   --color-page-surface: var(--page-surface);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -86,14 +90,6 @@
     inset 0 0.5px 0 0 rgb(255 255 255 / 0.5),
     0 1px 2px 0 rgb(0 0 0 / 0.06),
     0 1px 3px -1px rgb(0 0 0 / 0.05);
-
-  /* The light stays at the edge, because behind the white text it would take the contrast below 4.5:1. It is
-     fainter than on dark, because a white rim melts into a white page. */
-  --glass:
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.1),
-    inset 1px 1.5px 1px -0.5px rgb(255 255 255 / 0.35),
-    inset -1px -1.5px 1px -0.5px rgb(255 255 255 / 0.2),
-    inset 0 0 8px rgb(255 255 255 / 0.2);
 }
 
 .dark {
@@ -124,12 +120,6 @@
   --edge:
     inset 0 0.5px 0 0 rgb(255 255 255 / 0.1),
     inset 0 0 0 0.5px rgb(255 255 255 / 0.06);
-
-  --glass:
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.18),
-    inset 1px 1.5px 1px -0.5px rgb(255 255 255 / 0.5),
-    inset -1px -1.5px 1px -0.5px rgb(255 255 255 / 0.3),
-    inset 0 0 8px rgb(255 255 255 / 0.2);
 }
 
 /* The transparent window (Settings → Appearance), which is the default. The page becomes a tint over

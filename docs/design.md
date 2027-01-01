@@ -44,8 +44,8 @@ radius.
   The toolbar, a page, a panel and a dialog each have one blue button at most.
 - **A button is a pill** (`rounded-full`), and so is the search field. The fields of a form keep
   `rounded-lg`, because a pill does not suit a field with several lines.
-- **The blue button is glass**, as on macOS: `shadow-glass` puts light in its rim, most at the top left and the
-  bottom right. The light stays at the edge, because the text needs the plain blue behind it. It goes while the
+- **The blue button is glass**, as on macOS: `shadow-glass` is a thin line of pale cyan light in its rim, brightest at
+  the top left and the bottom right. The blue inside is flat, because the text needs it. The line goes while the
   button has the focus.
 - **The rest is flat.** Any other button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
 - **A long text is text until the user clicks in it** (`description-field.tsx`). Then the box of a field opens
