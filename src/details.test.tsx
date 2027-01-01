@@ -238,16 +238,17 @@ describe("The panel", () => {
       fireEvent.pointerMove(edge, { clientX })
       return edge.getAttribute("aria-valuenow")
     }
-    expect(dragTo(window.innerWidth - 500)).toBe("320")
+    expect(dragTo(500)).toBe("320")
 
-    // jsdom never says that an element has the pointer.
-    const capture = vi
-      .spyOn(Element.prototype, "hasPointerCapture")
-      .mockReturnValue(true)
-    expect(dragTo(window.innerWidth - 500)).toBe("500")
+    // jsdom has no pointer to hold on to.
+    vi.spyOn(Element.prototype, "setPointerCapture").mockReturnValue()
+    vi.spyOn(Element.prototype, "hasPointerCapture").mockReturnValue(true)
+    fireEvent.pointerDown(edge, { button: 0, clientX: 700 })
+    expect(dragTo(699)).toBe("321")
+    expect(dragTo(520)).toBe("500")
     expect(dragTo(0)).toBe("640")
     expect(dragTo(window.innerWidth)).toBe("280")
-    capture.mockRestore()
+    vi.restoreAllMocks()
   })
 
   it("follows the selection, and counts several books", async () => {
