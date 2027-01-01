@@ -14,7 +14,7 @@ import type { BookCommand } from "@/lib/book-commands"
 import { describeStatus, describeTimes } from "@/lib/describe-reading"
 import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
-import { slideBooks } from "@/lib/slide-books"
+import { settleBooks } from "@/lib/settle-books"
 import { useLiveRef } from "@/lib/use-live-ref"
 import { cn } from "@/lib/utils"
 import type { BookTableModel } from "@/components/book-columns"
@@ -149,7 +149,7 @@ export const BookList = ({
       hasPanelMoved &&
       grid.current &&
       panel.current &&
-      slideBooks({
+      settleBooks({
         grid: grid.current,
         panel: panel.current,
         isOpening: isBesidePanel,
