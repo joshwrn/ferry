@@ -13,12 +13,19 @@ import { setTimeout } from "node:timers/promises"
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { Activity, Book } from "../../shared/domain.ts"
+import type { Activity, Book, SendResult } from "../../shared/domain.ts"
+import type { BookFile } from "../book-files.ts"
 import { Bookshelf } from "../bookshelf.ts"
 import { runJob } from "../jobs.ts"
-import { findKindleFolder, Kindle } from "../kindle.ts"
+import {
+  findKindleFolder,
+  Kindle,
+  spaceNeeded,
+  type Delivery,
+} from "../kindle.ts"
+import { Library } from "../library.ts"
 import { SettingsStore } from "../settings.ts"
-import { makeEpub, temporaryFolder } from "./make-epub.ts"
+import { JPEG, makeEpub, temporaryFolder } from "./make-epub.ts"
 
 let root: string
 const at = (...names: string[]): string => path.join(root, ...names)
@@ -41,9 +48,11 @@ const put = (
 
 const openShelf = ({
   onActivity = () => {},
+  keepCover = async () => {},
   kindleFolder = at(KINDLE),
 }: {
   onActivity?: (activity: Activity | null) => void
+  keepCover?: (key: string) => Promise<unknown>
   kindleFolder?: string
 } = {}): Bookshelf => {
   const settings = new SettingsStore(at("data"))
@@ -53,7 +62,7 @@ const openShelf = ({
     dataFolder: at("data"),
     onShelfChanged: () => {},
     onActivity,
-    keepCover: async () => {},
+    keepCover,
     home: at("home"),
     volumes: at("Volumes"),
   })
@@ -187,6 +196,39 @@ describe("Sync", () => {
     expect(readdirSync(at(KINDLE))).toHaveLength(2)
   })
 
+  it("is stopped for good, also with another Send behind it", async () => {
+    for (const title of ["A", "B", "C"]) await put(`Books/${title}.epub`, title)
+    const later: Promise<SendResult>[] = []
+    const shelf: Bookshelf = openShelf({
+      onActivity: (activity) => {
+        if (activity?.done !== 0 || later.length > 0) return
+        shelf.stopSending()
+        later.push(shelf.sendToKindle([]))
+      },
+    })
+
+    expect((await shelf.sync()).sent).toBe(1)
+    expect((await later[0])?.sent).toBe(0)
+  })
+
+  it("sends nothing when there is too little room", async () => {
+    await put(`Books/A.epub`, "A")
+    const library = new Library(at("Books"))
+    await library.scan()
+    const [book] = library.files
+    const kindle = new Kindle(at(KINDLE), at("data", "kindle.json"))
+    await kindle.scan()
+    kindle.freeSpace = 10
+
+    await expect(
+      kindle.send(book ? [{ book, replaces: null }] : [], {
+        onProgress: () => {},
+        shouldStop: () => false,
+      }),
+    ).rejects.toThrow("The Kindle has 1 MB free, and these books need 1 MB.")
+    expect(readdirSync(at(KINDLE))).toEqual([])
+  })
+
   it("keeps what was sent when the Kindle goes away", async () => {
     for (const title of ["A", "B", "C"]) await put(`Books/${title}.epub`, title)
     const shelf = openShelf({
@@ -197,6 +239,10 @@ describe("Sync", () => {
     expect(await shelf.sync()).toEqual({ sent: 1, failed: [], isCutOff: true })
     expect(existsSync(at("Kindle"))).toBe(false)
     expect(await states(shelf)).toMatchObject({ A: "synced", B: "missing" })
+    expect(await states(openShelf())).toMatchObject({
+      A: "synced",
+      B: "missing",
+    })
   })
 
   it("does nothing without a Kindle, and never makes its folder", async () => {
@@ -271,6 +317,66 @@ it("copies a book that is only on the Kindle into the Library", async () => {
 
   expect(await states(shelf)).toEqual({ A: "synced" })
   expect(existsSync(at("Books", "Ann", "A", "A - Ann.epub"))).toBe(true)
+})
+
+it("says that the Kindle went away before its books were added", async () => {
+  await put(`${KINDLE}/A.epub`, "A")
+  const shelf = openShelf()
+  const [book] = (await shelf.getShelf()).books
+  renameSync(at("Kindle"), at("Away"))
+
+  await expect(shelf.addFromKindle([book?.id ?? 0])).rejects.toThrow(
+    "The Kindle is not connected.",
+  )
+})
+
+it("keeps the covers of the books that are only on the Kindle", async () => {
+  const COVER = {
+    manifest: '<item id="c" href="cover.jpg" media-type="image/jpeg"/>',
+  }
+  for (const place of ["Books/A.epub", `${KINDLE}/A.epub`, `${KINDLE}/B.epub`])
+    await makeEpub(
+      {
+        ...COVER,
+        files: {
+          "OEBPS/cover.jpg": JPEG,
+          "OEBPS/one.xhtml": path.basename(place),
+        },
+      },
+      at(place),
+    )
+  const keepCover = vi.fn(async () => {})
+  const { books } = await openShelf({ keepCover }).getShelf()
+  const own = books.find(({ state }) => state === "onlyOnKindle")
+
+  expect(keepCover.mock.calls).toEqual([[own?.coverKey]])
+})
+
+describe("The room that books need", () => {
+  const delivery = (size: number, replaced: number | null): Delivery => {
+    const file = (bytes: number): BookFile => ({
+      id: 1,
+      path: "",
+      size: bytes,
+      modifiedAt: 0,
+      addedAt: 0,
+      epub: null,
+      problem: null,
+    })
+    return {
+      book: file(size),
+      replaces: replaced === null ? null : file(replaced),
+    }
+  }
+
+  it.each<[string, Delivery[], number]>([
+    ["nothing", [], 0],
+    ["new books", [delivery(5, null), delivery(3, null)], 13],
+    ["a book that grows", [delivery(5, 3)], 7],
+    ["a book that shrinks", [delivery(5, 9)], 5],
+  ])("counts %s, and the largest once more", (_what, deliveries, needed) => {
+    expect(spaceNeeded(deliveries)).toBe(needed)
+  })
 })
 
 it("ejects only after the job before it", async () => {

@@ -10,7 +10,7 @@ export const ejectVolume = async (volume: string): Promise<void> => {
   } catch (error) {
     console.error(error)
     throw new Error(
-      "The Kindle is in use by another program. Close that, and try again.",
+      "The Kindle could not be ejected. Another program may be using it.",
     )
   }
 }

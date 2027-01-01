@@ -3,7 +3,7 @@ import type { Activity, Book, BookState, KindleStatus } from "@shared/domain"
 
 import { countBooks } from "@/lib/count-books"
 import { cn } from "@/lib/utils"
-import { KindleStatus as KindleText } from "@/components/kindle-status"
+import { KindleCorner } from "@/components/kindle-corner"
 
 /** How far main is with what it does: "3 of 20". */
 export const progressOf = ({ done, total }: Activity): string =>
@@ -64,7 +64,7 @@ export const StatusBar = ({
       {activity ? (
         `${activity.label}, ${progressOf(activity)}`
       ) : (
-        <KindleText kindle={kindle} />
+        <KindleCorner kindle={kindle} />
       )}
     </span>
   </footer>

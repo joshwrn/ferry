@@ -92,6 +92,13 @@ export class Library {
     }
   }
 
+  /** A scan for a job that needs the books, and so fails without them. */
+  public async scanOrFail(): Promise<void> {
+    await this.scan()
+    if (this.problem)
+      throw new Error(`The Library cannot be used. ${this.problem}`)
+  }
+
   public find(id: number): BookFile | undefined {
     return this.files.find((file) => file.id === id)
   }
@@ -101,9 +108,7 @@ export class Library {
     sources: string[],
     onProgress: (done: number, total: number) => void = () => {},
   ): Promise<AddResult> {
-    await this.scan()
-    if (this.problem)
-      throw new Error(`The Library cannot be used. ${this.problem}`)
+    await this.scanOrFail()
 
     const { epubs, unsupported } = await findFiles(sources)
     const here = this.files.map(({ epub }) => epub)

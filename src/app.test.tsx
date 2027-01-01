@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
 import type { BookState, KindleStatus, Shelf } from "@shared/domain"
 
+import { formatSeen } from "@/lib/format-seen"
 import { App } from "@/app"
 import { Toaster } from "@/components/ui/toast"
 import { installFakeApi, makeBook, makeShelf } from "@/test/fake-api"
@@ -383,6 +384,35 @@ describe("The Kindle", () => {
     api.sync.mockResolvedValue({ sent: 1, failed: [], isCutOff: true })
     await user.click(button(/^Sync/))
     expect(await screen.findByText("The Kindle went away")).toBeInTheDocument()
+  })
+
+  it("says which books did not arrive", async () => {
+    const { api, user } = await open(withStates())
+    const failed = ["Dune", "Emma", "Persuasion", "Middlemarch"]
+    api.sync.mockResolvedValue({ sent: 1, failed, isCutOff: false })
+    await user.click(button(/^Sync/))
+
+    expect(
+      await screen.findByText("4 books could not be sent"),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("“Dune”, “Emma”, “Persuasion” and 1 more"),
+    ).toBeInTheDocument()
+  })
+
+  it.each<[string, Partial<KindleStatus>]>([
+    ["No Kindle yet", { folder: null, isConnected: false }],
+    ["Kindle not connected", { isConnected: false, lastSeenAt: null }],
+    [
+      `Kindle last seen ${formatSeen(Date.now())}`,
+      { isConnected: false, lastSeenAt: Date.now() },
+    ],
+    ["Kindle connected", { freeSpace: null }],
+    ["Kindle found", { folder: null, foundFolder: "/Volumes/Kindle" }],
+  ])("is described as: %s", async (text, kindle) => {
+    await open(withStates({ canEject: false, ...kindle }))
+
+    expect(screen.getByRole("status")).toHaveTextContent(text)
   })
 
   it("has counts that show their books alone, and again all of them", async () => {

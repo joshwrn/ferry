@@ -2,34 +2,26 @@ import { mkdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import path from "node:path"
 
-import type {
-  Activity,
-  AddResult,
-  FolderOffer,
-  KindleStatus,
-  SendResult,
-  Setup,
-  Shelf,
-  Side,
+import {
+  needsSending,
+  type Activity,
+  type AddResult,
+  type FolderOffer,
+  type KindleStatus,
+  type SendResult,
+  type Setup,
+  type Shelf,
+  type Side,
 } from "../shared/domain.ts"
 import type { BookFile } from "./book-files.ts"
 import { checkFolder, displayPath, findCalibreLibrary } from "./folders.ts"
 import { runJob } from "./jobs.ts"
-import {
-  findKindleFolder,
-  Kindle,
-  spaceNeeded,
-  VOLUMES,
-  volumeOf,
-  type Delivery,
-} from "./kindle.ts"
+import { findKindleFolder, Kindle, VOLUMES, type Delivery } from "./kindle.ts"
 import { Library } from "./library.ts"
-import { needsSending, pairBooks, type Pair } from "./pairs.ts"
+import { pairBooks, type Pair } from "./pairs.ts"
 import type { SettingsStore } from "./settings.ts"
 import { buildShelf } from "./shelf.ts"
 import { watchFolder } from "./watch.ts"
-
-const inMegabytes = (bytes: number): string => `${Math.ceil(bytes / 1e6)} MB`
 
 /** How often a Library that is gone is looked for. No watcher sees a folder that is not there. */
 const RETRY_TIME = 3000
@@ -176,13 +168,16 @@ export class Bookshelf {
 
   /** Copies books that are only on the Kindle into the Library. */
   public addFromKindle(ids: number[]): Promise<AddResult> {
-    return this.add(
-      this.pairUp().flatMap(({ state, kindle }) =>
-        state === "onlyOnKindle" && kindle && ids.includes(kindle.id)
-          ? [kindle.path]
+    return this.runVisibly("Adding books", async (onProgress) => {
+      const { library, kindle } = this.bothSides()
+      await kindle.scanOrFail()
+      const sources = this.pairUp().flatMap((pair) =>
+        pair.state === "onlyOnKindle" && ids.includes(pair.kindle.id)
+          ? [pair.kindle.path]
           : [],
-      ),
-    )
+      )
+      return library.add(sources, onProgress)
+    })
   }
 
   public async trash(
@@ -225,10 +220,10 @@ export class Bookshelf {
     eject: (volume: string) => Promise<void>,
   ): Promise<void> {
     await runJob(async () => {
-      const volume = this.kindle && volumeOf(this.kindle.folder)
-      if (!volume) throw new Error("This folder is not on a Kindle.")
-      await eject(volume)
-      await this.kindle?.scan()
+      if (!this.kindle?.volume)
+        throw new Error("This folder is not on a Kindle.")
+      await eject(this.kindle.volume)
+      await this.kindle.scan()
     })
     this.announceShelf()
   }
@@ -253,31 +248,28 @@ export class Bookshelf {
     )
   }
 
+  private bothSides(): { library: Library; kindle: Kindle } {
+    const { library, kindle } = this
+    if (!library || !kindle)
+      throw new Error("Choose the folder of your Kindle first.")
+    return { library, kindle }
+  }
+
   private send(isWanted: (pair: Pair) => boolean): Promise<SendResult> {
-    this.shouldStopSending = false
     return this.runVisibly(
-      "Syncing",
+      "Sending",
       async (onProgress) => {
-        const { library, kindle } = this
-        if (!library || !kindle)
-          throw new Error("Choose the folder of your Kindle first.")
-        await library.scan()
-        if (library.problem)
-          throw new Error(`The Library cannot be used. ${library.problem}`)
-        await kindle.scan()
-        if (!kindle.isConnected) throw new Error("The Kindle is not connected.")
+        // Not before the job starts: a Stop is for the one that runs now.
+        this.shouldStopSending = false
+        const { library, kindle } = this.bothSides()
+        await library.scanOrFail()
+        await kindle.scanOrFail()
 
         const deliveries = this.pairUp()
           .filter(isWanted)
           .flatMap(({ library: book, kindle: replaces }): Delivery[] =>
             book ? [{ book, replaces }] : [],
           )
-        const needed = spaceNeeded(deliveries)
-        if (kindle.freeSpace !== null && needed > kindle.freeSpace)
-          throw new Error(
-            `The Kindle has ${inMegabytes(kindle.freeSpace)} free, and these books need ${inMegabytes(needed)}.`,
-          )
-
         const result = await kindle.send(deliveries, {
           onProgress: (done) => {
             onProgress(done, deliveries.length)
@@ -363,18 +355,26 @@ export class Bookshelf {
   }
 
   private describeKindle(): KindleStatus {
-    const { kindle } = this
-    const isConnected = kindle?.isConnected ?? false
+    const { kindle, foundKindleFolder } = this
+    const foundFolder =
+      foundKindleFolder && displayPath(foundKindleFolder, this.home)
+    if (!kindle)
+      return {
+        folder: null,
+        isConnected: false,
+        canEject: false,
+        lastSeenAt: null,
+        freeSpace: null,
+        foundFolder,
+      }
+    const { isConnected, volume, lastSeenAt, freeSpace } = kindle
     return {
-      folder: kindle && displayPath(kindle.folder, this.home),
+      folder: displayPath(kindle.folder, this.home),
       isConnected,
-      canEject:
-        isConnected && kindle !== null && volumeOf(kindle.folder) !== null,
-      lastSeenAt: isConnected ? null : (kindle?.lastSeenAt ?? null),
-      freeSpace: isConnected ? (kindle?.freeSpace ?? null) : null,
-      foundFolder:
-        this.foundKindleFolder &&
-        displayPath(this.foundKindleFolder, this.home),
+      canEject: isConnected && volume !== null,
+      lastSeenAt: isConnected ? null : lastSeenAt,
+      freeSpace: isConnected ? freeSpace : null,
+      foundFolder,
     }
   }
 

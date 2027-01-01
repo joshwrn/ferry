@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useMutation } from "@tanstack/react-query"
-import type { Book } from "@shared/domain"
+import { needsSending, type Book } from "@shared/domain"
 
 import { useAddBooks } from "@/lib/add-books"
 import { countBooks } from "@/lib/count-books"
@@ -10,8 +10,7 @@ import type { Question } from "@/components/confirm-dialog"
 
 export type BookAction = () => void
 
-/** What can be done with the selected books. Null is what makes no sense for them, and a false
- * `isReady` is what has to wait for the Kindle. */
+/** What can be done with the selected books. Null is what cannot be done now. */
 export type BookActions = {
   showInFinder: BookAction | null
   send: BookAction | null
@@ -50,9 +49,7 @@ export const useBookActions = (
 
   const onlyOnKindle = books.filter(({ state }) => state === "onlyOnKindle")
   const inLibrary = books.filter(({ state }) => state !== "onlyOnKindle")
-  const unsent = books.filter(
-    ({ state }) => state === "missing" || state === "changed",
-  )
+  const unsent = books.filter(needsSending)
   const readable = onlyOnKindle.filter(({ problem }) => problem === null)
   const single = books.length === 1 ? books[0] : undefined
 

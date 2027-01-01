@@ -1,13 +1,19 @@
-import type { BookState } from "../shared/domain.ts"
 import type { BookFile } from "./book-files.ts"
 import { canonical } from "./files.ts"
 
 /** A book on the Mac with its copy on the Kindle, or one of the two alone. */
-export type Pair = {
-  state: BookState
-  library: BookFile | null
-  kindle: BookFile | null
-}
+export type Pair =
+  | {
+      state: "synced" | "changed" | "otherEdition"
+      library: BookFile
+      kindle: BookFile
+    }
+  | {
+      state: "missing" | "unknown" | "unreadable"
+      library: BookFile
+      kindle: null
+    }
+  | { state: "onlyOnKindle"; library: null; kindle: BookFile }
 
 /** The full title and the first author. A book without a title has no name to be known by. */
 const nameKey = ({ epub }: BookFile): string | null => {
@@ -17,7 +23,7 @@ const nameKey = ({ epub }: BookFile): string | null => {
 
 /** What makes two files the same book, the surest first. */
 const RULES: {
-  state: BookState
+  state: "synced" | "changed" | "otherEdition"
   keyOf: (file: BookFile) => string | null
 }[] = [
   { state: "synced", keyOf: ({ epub }) => epub?.contentsKey ?? null },
@@ -60,7 +66,3 @@ export const pairBooks = (
     pairs.push({ state: "onlyOnKindle", library: null, kindle })
   return pairs
 }
-
-/** A book that a Sync sends. */
-export const needsSending = ({ state }: Pair): boolean =>
-  state === "missing" || state === "changed"

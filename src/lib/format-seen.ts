@@ -2,16 +2,14 @@ const DAY = 24 * 60 * 60 * 1000
 
 const startOfDay = (time: number): number => new Date(time).setHours(0, 0, 0, 0)
 
-/** When something was last seen: "today at 19:05", "yesterday at 8:00", "on 3 March". */
+/** When something was last seen: "today at 19:05", "yesterday at 8:00", "on 3 Mar 2026". */
 export const formatSeen = (time: number, now = Date.now()): string => {
   const date = new Date(time)
-  // Half a day, because a day is an hour shorter when the clocks change.
-  const isYesterday =
-    startOfDay(time) < startOfDay(now) &&
-    startOfDay(time) > startOfDay(now) - 1.5 * DAY
-  if (startOfDay(time) < startOfDay(now) && !isYesterday)
+  // Rounded, because a day is an hour shorter or longer when the clocks change.
+  const daysAgo = Math.round((startOfDay(now) - startOfDay(time)) / DAY)
+  if (daysAgo > 1)
     return `on ${date.toLocaleDateString(undefined, { dateStyle: "medium" })}`
 
   const clock = date.toLocaleTimeString(undefined, { timeStyle: "short" })
-  return `${isYesterday ? "yesterday" : "today"} at ${clock}`
+  return `${daysAgo === 1 ? "yesterday" : "today"} at ${clock}`
 }

@@ -50,8 +50,10 @@ const isMounted = async (folder: string): Promise<boolean> => {
 /** A book to send, and the file that it replaces on the Kindle. */
 export type Delivery = { book: BookFile; replaces: BookFile | null }
 
-/** The room that the books take, with one book of it to work in: a file is written beside the one that
- * it replaces. */
+const inMegabytes = (bytes: number): string => `${Math.ceil(bytes / 1e6)} MB`
+
+/** A book that is replaced gives its room back only after the new one is written. So there must be room
+ * for the largest book on top of what they all add. */
 export const spaceNeeded = (deliveries: Delivery[]): number => {
   const sizes = deliveries.map(({ book }) => book.size)
   const growth = deliveries.reduce(
@@ -64,6 +66,7 @@ export const spaceNeeded = (deliveries: Delivery[]): number => {
 /** The books on the Kindle. Each of these is a part of a job (`jobs.ts`). */
 export class Kindle {
   public readonly folder: string
+  public readonly volume: string | null
   public files: BookFile[] = []
   public isConnected = false
   /** Null when this folder was never seen. */
@@ -73,6 +76,7 @@ export class Kindle {
 
   public constructor(folder: string, memoryFile: string) {
     this.folder = folder
+    this.volume = volumeOf(folder)
     this.memoryFile = memoryFile
     this.recall()
   }
@@ -97,6 +101,12 @@ export class Kindle {
     }
   }
 
+  /** A scan for a job that needs the Kindle, and so fails without it. */
+  public async scanOrFail(): Promise<void> {
+    await this.scan()
+    if (!this.isConnected) throw new Error("The Kindle is not connected.")
+  }
+
   /** Sends books one after another. One that fails does not stop the rest. */
   public async send(
     deliveries: Delivery[],
@@ -105,6 +115,12 @@ export class Kindle {
       shouldStop,
     }: { onProgress: (done: number) => void; shouldStop: () => boolean },
   ): Promise<SendResult> {
+    const needed = spaceNeeded(deliveries)
+    if (this.freeSpace !== null && needed > this.freeSpace)
+      throw new Error(
+        `The Kindle has ${inMegabytes(this.freeSpace)} free, and these books need ${inMegabytes(needed)}.`,
+      )
+
     const result: SendResult = { sent: 0, failed: [], isCutOff: false }
     for (const [index, { book, replaces }] of deliveries.entries()) {
       if (shouldStop()) break
@@ -124,6 +140,8 @@ export class Kindle {
         )
       }
     }
+    // The Kindle can be away now, and then no scan writes down what it got.
+    this.remember()
     return result
   }
 

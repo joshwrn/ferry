@@ -1,6 +1,12 @@
 import type { ReactElement } from "react"
+import { useMutation } from "@tanstack/react-query"
 import { CheckIcon, RefreshCwIcon, SquareIcon } from "lucide-react"
-import type { Activity, Book, KindleStatus } from "@shared/domain"
+import {
+  needsSending,
+  type Activity,
+  type Book,
+  type KindleStatus,
+} from "@shared/domain"
 
 import { countBooks } from "@/lib/count-books"
 import { useSendBooks } from "@/lib/send-books"
@@ -9,9 +15,19 @@ import { ShortcutTooltip } from "@/components/shortcut-tooltip"
 import { Button } from "@/components/ui/button"
 
 /** Why there is nothing to press, or null when a Sync can start. */
-const whyNot = ({ folder, isConnected }: KindleStatus): string | null => {
+const whyNot = ({
+  folder,
+  isConnected,
+  foundFolder,
+}: KindleStatus): string | null => {
+  if (foundFolder) return "Choose “Use it” below to sync with this Kindle"
   if (!folder) return "No Kindle yet"
   return isConnected ? null : "Connect your Kindle to sync"
+}
+
+const labelOf = (waiting: number, isKnown: boolean): string => {
+  if (waiting > 0) return `Sync ${countBooks(waiting)}`
+  return isKnown ? "Up to date" : "Sync"
 }
 
 /** One button that says what it will do. It always means every book, whatever is selected. */
@@ -25,9 +41,8 @@ export const SyncButton = ({
   activity: Activity | null
 }): ReactElement => {
   const sendBooks = useSendBooks()
-  const waiting = books.filter(
-    ({ state }) => state === "missing" || state === "changed",
-  ).length
+  const stop = useMutation({ mutationFn: () => window.api.stopSending() })
+  const waiting = books.filter(needsSending).length
   const reason = whyNot(kindle)
   const canSync = reason === null && waiting > 0 && !activity
   const sync = (): void => sendBooks.mutate(() => window.api.sync())
@@ -35,14 +50,13 @@ export const SyncButton = ({
 
   if (activity?.canStop)
     return (
-      <Button variant="outline" onClick={() => window.api.stopSending()}>
+      <Button variant="outline" onClick={() => stop.mutate()}>
         <SquareIcon className="size-3.5 fill-current" />
         Stop
       </Button>
     )
 
   const isKnown = kindle.isConnected || kindle.lastSeenAt !== null
-  const isUpToDate = isKnown && waiting === 0
   return (
     <ShortcutTooltip id="sync" reason={reason}>
       <Button
@@ -53,9 +67,8 @@ export const SyncButton = ({
         className="tabular-nums aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
         onClick={sync}
       >
-        {isUpToDate ? <CheckIcon /> : <RefreshCwIcon />}
-        {isUpToDate && "Up to date"}
-        {!isUpToDate && (waiting > 0 ? `Sync ${countBooks(waiting)}` : "Sync")}
+        {isKnown && waiting === 0 ? <CheckIcon /> : <RefreshCwIcon />}
+        {labelOf(waiting, isKnown)}
       </Button>
     </ShortcutTooltip>
   )

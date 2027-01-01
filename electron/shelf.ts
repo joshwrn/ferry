@@ -42,8 +42,5 @@ export const buildShelf = (
 ): Shelf => ({
   ...library,
   kindle,
-  books: pairs.flatMap((pair) => {
-    const file = pair.library ?? pair.kindle
-    return file ? [toBook(pair.state, file)] : []
-  }),
+  books: pairs.map((pair) => toBook(pair.state, pair.library ?? pair.kindle)),
 })

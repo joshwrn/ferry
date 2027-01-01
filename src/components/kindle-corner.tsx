@@ -1,7 +1,7 @@
 import type { ReactElement } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { LogOutIcon } from "lucide-react"
-import type { KindleStatus as Status } from "@shared/domain"
+import type { KindleStatus } from "@shared/domain"
 
 import { formatSeen } from "@/lib/format-seen"
 import { Button } from "@/components/ui/button"
@@ -15,7 +15,7 @@ const describe = ({
   freeSpace,
   lastSeenAt,
   foundFolder,
-}: Status): string => {
+}: KindleStatus): string => {
   if (foundFolder) return "Kindle found"
   if (!folder) return "No Kindle yet"
   if (isConnected)
@@ -28,7 +28,11 @@ const describe = ({
 }
 
 /** What the status bar says about the Kindle, and the one thing to do with it. */
-export const KindleStatus = ({ kindle }: { kindle: Status }): ReactElement => {
+export const KindleCorner = ({
+  kindle,
+}: {
+  kindle: KindleStatus
+}): ReactElement => {
   const eject = useMutation({ mutationFn: () => window.api.ejectKindle() })
   const accept = useMutation({
     mutationFn: () => window.api.acceptFoundKindle(),

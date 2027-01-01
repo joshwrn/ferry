@@ -14,7 +14,7 @@ export const describeSend = ({
   if (isCutOff)
     return {
       title: "The Kindle went away",
-      description: `${countBooks(sent)} arrived. Connect it again and sync to send the rest.`,
+      description: `${countBooks(sent)} arrived. Connect it again, and a Sync sends what is missing.`,
     }
   if (failed.length > 0)
     return {

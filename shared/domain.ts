@@ -34,6 +34,10 @@ export type BookState =
   | "onlyOnKindle"
   | "unreadable"
 
+/** Whether a Sync sends a book. */
+export const needsSending = ({ state }: { state: BookState }): boolean =>
+  state === "missing" || state === "changed"
+
 export type Book = {
   id: number
   state: BookState

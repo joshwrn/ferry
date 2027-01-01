@@ -128,7 +128,7 @@ const start = async (): Promise<void> => {
   registerIpc(settings, bookshelf)
   createWindow(settings)
 
-  // The watcher does not see a disk that comes back while the app is behind another one.
+  // No watcher looks at the Kindle folder, and the user can have changed it in Finder.
   app.on("browser-window-focus", () => void bookshelf.scan())
 
   app.on("second-instance", () => showWindow(settings))
