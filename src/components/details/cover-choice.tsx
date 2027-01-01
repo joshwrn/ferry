@@ -1,15 +1,57 @@
 import { useState, type ReactElement, type ReactNode } from "react"
 import type { Book } from "@shared/domain"
 
-import { usePreview, type CoverOption } from "@/lib/found-covers"
+import {
+  useCoverPictures,
+  usePreview,
+  type CoverOption,
+} from "@/lib/found-covers"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
-import { Button } from "@/components/ui/button"
 
-/** Two rows, with the cover that the book has now. */
-const FIRST_SHOWN = 11
-/** A button that shows one more row is not worth its place. */
-const MAX_UNCUT = FIRST_SHOWN + 6
+const LargeCover = ({ option }: { option: CoverOption }): ReactElement => {
+  const { small, large } = useCoverPictures(option)
+  const [broken, setBroken] = useState<string>()
+  return (
+    <span className="relative block aspect-2/3 overflow-hidden rounded-lg bg-foreground/5 shadow-edge">
+      {small && (
+        <img
+          src={small}
+          alt=""
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
+      {large && large !== broken && (
+        <img
+          src={large}
+          alt=""
+          className="absolute inset-0 size-full animate-in object-cover duration-200 fade-in"
+          // A website can answer with something else, and the small one is still good.
+          onError={() => setBroken(large)}
+        />
+      )}
+    </span>
+  )
+}
+
+/** The cover that the book will have. */
+export const ChosenCover = ({
+  book,
+  chosen,
+}: {
+  book: Book
+  /** Null is the cover that the book has. */
+  chosen: CoverOption | null
+}): ReactElement => (
+  // A low window keeps room for the other covers below it.
+  <div className="mx-auto w-full max-w-[calc((100vh-18rem)/2)] shrink-0">
+    {chosen ? (
+      <LargeCover option={chosen} />
+    ) : (
+      <BookCover book={book} className="rounded-lg" />
+    )}
+  </div>
+)
 
 const Tile = ({
   label,
@@ -29,7 +71,9 @@ const Tile = ({
       aria-label={label}
       checked={isChosen}
       onChange={onChoose}
-      className="peer absolute inset-0 opacity-0"
+      // The arrow keys then stop with the whole tile above the fade. Chromium ignores a scroll padding on
+      // the fieldset.
+      className="peer absolute inset-0 scroll-mt-2 scroll-mb-7 opacity-0"
     />
     <span
       className={cn(
@@ -88,50 +132,36 @@ export const CoverChoice = ({
   onChoose: (option: CoverOption | null) => void
   /** The picture of this one cannot be shown. */
   onBroken: (option: CoverOption) => void
-}): ReactElement => {
-  const [isShowingAll, setShowingAll] = useState(false)
-  const shown =
-    isShowingAll || options.length <= MAX_UNCUT
-      ? options
-      : options.slice(0, FIRST_SHOWN)
-  return (
-    <fieldset className="flex flex-col gap-3 pb-4">
-      <legend className="mb-2 text-xs text-muted-foreground">Cover</legend>
-      <div className="grid grid-cols-6 gap-3">
-        <Tile
-          label="Keep the cover it has now"
-          isChosen={chosen === null}
-          onChoose={() => onChoose(null)}
-        >
-          <span className="relative block">
-            {/* Small has no text, which the label would cover. */}
-            <BookCover book={book} isSmall className="rounded-md" />
-            <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
-              Now
-            </span>
+}): ReactElement => (
+  <fieldset
+    aria-label="Cover"
+    // The padding is for the outline of a tile, which would otherwise be cut off.
+    className="-mx-2 -mt-2 -mb-4 min-h-0 overflow-y-auto [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] px-2 pt-2 pb-6"
+  >
+    <div className="grid grid-cols-4 gap-2">
+      <Tile
+        label="Keep the cover it has now"
+        isChosen={chosen === null}
+        onChoose={() => onChoose(null)}
+      >
+        <span className="relative block">
+          {/* Small has no text, which the label would cover. */}
+          <BookCover book={book} isSmall className="rounded-md" />
+          <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[0.6875rem] leading-none text-white">
+            Now
           </span>
-        </Tile>
-        {shown.map((option, index) => (
-          <FoundTile
-            key={option.id}
-            option={option}
-            label={`Cover ${index + 1}, from ${option.source}`}
-            isChosen={chosen?.id === option.id}
-            onChoose={() => onChoose(option)}
-            onBroken={() => onBroken(option)}
-          />
-        ))}
-      </div>
-      {shown.length < options.length && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-center"
-          onClick={() => setShowingAll(true)}
-        >
-          Show all {options.length} covers
-        </Button>
-      )}
-    </fieldset>
-  )
-}
+        </span>
+      </Tile>
+      {options.map((option, index) => (
+        <FoundTile
+          key={option.id}
+          option={option}
+          label={`Cover ${index + 1}, from ${option.source}`}
+          isChosen={chosen?.id === option.id}
+          onChoose={() => onChoose(option)}
+          onBroken={() => onBroken(option)}
+        />
+      ))}
+    </div>
+  </fieldset>
+)

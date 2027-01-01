@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from "react"
-import { Loader2Icon } from "lucide-react"
+import { ArrowRightIcon, Loader2Icon } from "lucide-react"
 import type { Book } from "@shared/domain"
 
 import type { Changes } from "@/lib/details-values"
@@ -7,7 +7,8 @@ import type { Picture } from "@/lib/fit-cover"
 import { useFoundCovers, type CoverOption } from "@/lib/found-covers"
 import { isOtherBook, useFindings, type Finding } from "@/lib/look-up"
 import { reasonOf } from "@/lib/reason"
-import { CoverChoice } from "@/components/details/cover-choice"
+import { cn } from "@/lib/utils"
+import { ChosenCover, CoverChoice } from "@/components/details/cover-choice"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -25,18 +26,25 @@ const textForUse = (details: number, hasCover: boolean): string => {
   return details === 0 ? "Use cover" : `Use cover and ${some}`
 }
 
-const COLUMNS = "grid grid-cols-[7rem_1fr_1fr] gap-x-4"
+const COLUMNS =
+  "grid grid-cols-[6.5rem_minmax(0,1fr)_1rem_minmax(0,1fr)] gap-x-2"
 
-const Value = ({ value }: { value: string }): ReactElement =>
-  value ? (
+const Value = ({
+  value,
+  className,
+}: {
+  value: string
+  className?: string
+}): ReactElement => (
+  <span className={cn("rounded-lg px-3 py-2 transition-colors", className)}>
     <span dir="auto" className="line-clamp-6 wrap-anywhere whitespace-pre-line">
       {/* Without empty lines, or the dots for what is left out can stand alone on one. */}
-      {value.replace(/\n+/g, "\n")}
+      {value.replace(/\n+/g, "\n") || "None"}
     </span>
-  ) : (
-    <span className="text-muted-foreground">None</span>
-  )
+  </span>
+)
 
+/** One detail: what the book has now, and what the search found. */
 const Row = ({
   finding: { label, now, found },
   isTaken,
@@ -46,23 +54,44 @@ const Row = ({
   isTaken: boolean
   onTake: (isTaken: boolean) => void
 }): ReactElement => (
-  <label className={`${COLUMNS} items-start py-3`}>
-    <span className="flex items-center gap-2.5 text-muted-foreground">
+  <label className={`${COLUMNS} group items-start py-2`}>
+    <span className="flex gap-2.5 py-2">
       <Checkbox
         aria-label={`Take the ${label.toLowerCase()}`}
         checked={isTaken}
         onCheckedChange={onTake}
+        className="mt-0.5"
       />
       {label}
     </span>
-    <Value value={now} />
-    <Value value={found} />
+    <Value
+      value={now}
+      className={cn(
+        (isTaken || now === "") && "text-muted-foreground",
+        isTaken && now !== "" && "line-through",
+      )}
+    />
+    <ArrowRightIcon
+      aria-hidden
+      className={cn(
+        "mt-2.5 size-4 transition-colors",
+        isTaken ? "text-primary" : "text-muted-foreground/50",
+      )}
+    />
+    <Value
+      value={found}
+      className={
+        isTaken
+          ? "bg-primary/10 dark:bg-primary/20"
+          : "text-muted-foreground group-hover:bg-foreground/5"
+      }
+    />
   </label>
 )
 
 /** calibre says nothing until it is done, so there is no progress to show. */
 const Searching = (): ReactElement => (
-  <div role="status" className="flex flex-col items-center py-10 text-center">
+  <div role="status" className="flex flex-col items-center py-24 text-center">
     <Loader2Icon
       aria-hidden
       className="mb-4 size-6 animate-spin text-muted-foreground"
@@ -103,7 +132,8 @@ const LookUpContent = ({
 
   const covers = [
     ...(foundCovers.data ?? []),
-    ...(data?.cover && !isOther ? [data.cover] : []),
+    // The covers from the websites go first, and would push this one away from under the pointer.
+    ...(data?.cover && !isOther && foundCovers.isFetched ? [data.cover] : []),
   ].filter(({ id }) => !brokenCovers.has(id))
   const firstCover = book.coverKey
     ? null
@@ -135,49 +165,52 @@ const LookUpContent = ({
           }
         />
       )
-    // One spinner is enough.
-    if (isFetching || foundCovers.isLoading || !book.coverType) return null
-    if (foundCovers.error && !foundCovers.isFetching)
+    if (!book.coverType) return null
+    // calibre can find a cover too. Without this, "No covers found." would show before it is done.
+    if (isFetching || foundCovers.isFetching)
       return (
-        <p role="alert" className="pb-4 text-destructive select-text">
+        <p className="text-xs text-muted-foreground">Searching for covers…</p>
+      )
+    if (foundCovers.error)
+      return (
+        <p role="alert" className="text-xs text-destructive select-text">
           {reasonOf(foundCovers.error)}
         </p>
       )
-    return (
-      <p className="pb-4 text-muted-foreground">
-        {foundCovers.isFetching ? "Searching for covers…" : "No covers found."}
-      </p>
-    )
+    return <p className="text-xs text-muted-foreground">No covers found.</p>
   }
 
   const renderDetails = (): ReactNode => {
-    // The covers are above the details, and would push them away from under the pointer.
-    if (isFetching || foundCovers.isLoading) return <Searching />
+    if (isFetching) return <Searching />
     if (error)
       return (
-        <p role="alert" className="text-destructive select-text">
+        <p role="alert" className="pt-4 text-destructive select-text">
           {reasonOf(error)}
         </p>
       )
     if (!data)
       return (
-        <p>
+        <p className="pt-4">
           Nothing found for the details. Check the title and the author, and
           search again.
         </p>
       )
     if (findings.length === 0)
-      return <p>Nothing new found. The book has all the details already.</p>
+      return (
+        <p className="pt-4">
+          Nothing new found. The book has all the details already.
+        </p>
+      )
     return (
       <>
         <div
           aria-hidden
-          className={`${COLUMNS} pb-2 text-xs text-muted-foreground`}
+          className={`${COLUMNS} sticky top-0 z-10 border-b border-border/60 bg-popover pt-4 pb-2 text-xs font-medium`}
         >
-          <span className="col-start-2">Now</span>
-          <span>Found</span>
+          <span className="col-start-2 px-3">In the book now</span>
+          <span className="col-start-4 px-3">Found online</span>
         </div>
-        <div className="divide-y divide-border/60 border-t border-border/60">
+        <div className="divide-y divide-border/60">
           {findings.map((finding) => (
             <Row
               key={finding.label}
@@ -196,7 +229,10 @@ const LookUpContent = ({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="leading-snug wrap-anywhere">
+        <DialogTitle
+          title={book.name}
+          className="line-clamp-2 leading-snug wrap-anywhere"
+        >
           Look up “{book.name}”
         </DialogTitle>
         {hasChoices && (
@@ -206,9 +242,18 @@ const LookUpContent = ({
           </DialogDescription>
         )}
       </DialogHeader>
-      <div className="-mx-4 -mb-4 min-h-0 overflow-y-auto border-t border-border/60 [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] px-4 pt-4 pb-6">
-        {renderCovers()}
-        {renderDetails()}
+      <div className="-mx-4 -mb-4 grid min-h-0 grid-cols-[12rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-6 border-t border-border/60 px-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-clip pt-4 pb-4">
+          <p className="text-xs font-medium">Cover</p>
+          <ChosenCover book={book} chosen={chosenCover} />
+          {renderCovers()}
+        </div>
+        <div
+          // Without the scroll padding, the keyboard could reach a checkbox that the header covers.
+          className="-mr-4 -ml-2 min-h-0 scroll-pt-14 scroll-pb-8 overflow-y-auto [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] pr-4 pb-6 pl-2"
+        >
+          {renderDetails()}
+        </div>
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
@@ -259,7 +304,7 @@ export const LookUpDialog = ({
   <Dialog open={isOpen} onOpenChange={onClose}>
     <DialogContent
       showCloseButton={false}
-      className="flex max-h-[calc(100vh-2rem)] flex-col sm:max-w-2xl"
+      className="flex max-h-[min(calc(100vh-2rem),50rem)] flex-col sm:max-w-[min(64rem,calc(100%-2rem))]"
     >
       {book && <LookUpContent book={book} onTake={onTake} onClose={onClose} />}
     </DialogContent>

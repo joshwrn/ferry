@@ -65,3 +65,15 @@ export const usePreview = (preview: string): UseQueryResult<string> =>
     retry: 1,
     staleTime: Infinity,
   })
+
+/** The small and the large picture of a cover, each when it is downloaded. Without a large one when there is
+ * only one. */
+export const useCoverPictures = ({
+  preview,
+  picture,
+}: CoverOption): { small?: string; large?: string } => {
+  const address = picture instanceof File ? preview : (picture[0] ?? preview)
+  const small = usePreview(preview).data
+  const large = usePreview(address).data
+  return { small, large: address === preview ? undefined : large }
+}
