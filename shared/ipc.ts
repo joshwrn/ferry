@@ -4,6 +4,7 @@ import type {
   Edit,
   FillInResult,
   FolderOffer,
+  FoundCover,
   FoundDetails,
   SendResult,
   Setup,
@@ -34,10 +35,12 @@ export type Requests = {
   addDropped: (files: File[]) => Promise<AddResult>
   /** Writes an edit into the book itself. */
   updateBook: (id: number, edit: Edit) => Promise<void>
-  /** Gets a picture that the user dropped from a website. */
+  /** Gets a picture from a website: one that the user dropped, or one that `findCovers` found. */
   downloadPicture: (address: string) => Promise<Uint8Array>
   /** Searches for a book on the internet. Null when there is none like it. */
   lookUp: (id: number) => Promise<FoundDetails | null>
+  /** Searches for covers of a book on the internet. */
+  findCovers: (id: number) => Promise<FoundCover[]>
   /** Searches for books one after another, and adds what they do not have. */
   fillIn: (ids: number[]) => Promise<FillInResult>
   trashBooks: (ids: number[]) => Promise<void>
@@ -85,6 +88,7 @@ export const CHANNELS = {
   updateBook: "books:update",
   downloadPicture: "picture:download",
   lookUp: "books:look-up",
+  findCovers: "books:find-covers",
   fillIn: "books:fill-in",
   trashBooks: "books:trash",
   openBook: "books:open",

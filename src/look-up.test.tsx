@@ -1,8 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { Book, FoundDetails, Shelf } from "@shared/domain"
+import type { Book, FoundCover, FoundDetails, Shelf } from "@shared/domain"
 
-import { fitCover } from "@/lib/fit-cover"
 import { makeBook, makeShelf } from "@/test/fake-api"
 import { book, openApp } from "@/test/open-app"
 
@@ -59,7 +58,7 @@ describe("Looking up a book", () => {
     await screen.findByText("Emma (Annotated)")
 
     expect(main.api.lookUp).toHaveBeenCalledExactlyOnceWith(1)
-    for (const name of ["cover", "series", "description", "year", "language"])
+    for (const name of ["series", "description", "year", "language"])
       expect(box(name)).toBeChecked()
     for (const name of ["title", "publisher"])
       expect(box(name)).not.toBeChecked()
@@ -122,15 +121,6 @@ describe("Looking up a book", () => {
 
     expect(await screen.findByText(text)).toBeVisible()
     expect(screen.queryByRole("button", { name: /^Use/ })).toBeNull()
-  })
-
-  it("shows the rest when the cover cannot be read", async () => {
-    const main = await open()
-    vi.mocked(fitCover).mockRejectedValueOnce(new Error("No picture."))
-    await startFromMenu(main, /^Look up details/)
-    await screen.findByText("Emma (Annotated)")
-
-    expect(within(dialog()).queryByText("Cover")).toBeNull()
   })
 
   it("ends when it is closed, and searches anew the next time", async () => {
@@ -229,6 +219,102 @@ describe("Looking up a book", () => {
     expect(
       await screen.findByRole("menuitem", { name: /needs calibre/ }),
     ).toHaveAttribute("aria-disabled", "true")
+  })
+})
+
+describe("Choosing a cover", () => {
+  const cover = (number: number): FoundCover => ({
+    source: "Apple Books",
+    preview: `https://apple.test/${number}/small`,
+    address: `https://apple.test/${number}/large`,
+  })
+  const COVERS = Array.from({ length: 20 }, (_, index) => cover(index + 1))
+  const choices = (): HTMLElement[] => within(dialog()).getAllByRole("radio")
+  const choice = (name: RegExp): HTMLElement =>
+    within(dialog()).getByRole("radio", { name })
+  const use = async ({ user }: Awaited<ReturnType<typeof open>>) => {
+    await user.click(within(dialog()).getByRole("button", { name: /^Use/ }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  }
+  const openCovers = async (coverKey: string | null = "k") => {
+    const main = await open({ books: [{ ...EMMA, coverKey }, DUNE] })
+    main.api.findCovers.mockResolvedValue(COVERS)
+    return main
+  }
+
+  it("does not wait for the details, and puts the large picture in the form", async () => {
+    const main = await openCovers()
+    main.api.lookUp.mockReturnValueOnce(new Promise(() => {}))
+    await startFromMenu(main, /^Look up details/)
+    await main.user.click(
+      await within(dialog()).findByRole("radio", { name: /^Cover 3,/ }),
+    )
+    await use(main)
+
+    expect(main.api.downloadPicture).toHaveBeenLastCalledWith(cover(3).address)
+    await main.user.click(await screen.findByRole("button", { name: /^Save/ }))
+    await waitFor(() =>
+      expect(main.api.updateBook).toHaveBeenCalledExactlyOnceWith(1, {
+        details: {},
+        cover: new Uint8Array([0, 1, 2]),
+      }),
+    )
+  })
+
+  it("keeps the cover of the book until another is chosen", async () => {
+    const main = await openCovers()
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    expect(choice(/^Keep/)).toBeChecked()
+    await use(main)
+
+    expect(main.api.downloadPicture).not.toHaveBeenCalledWith(cover(1).address)
+  })
+
+  it("starts with the first one for a book without a cover", async () => {
+    const main = await openCovers(null)
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    expect(choice(/^Cover 1,/)).toBeChecked()
+  })
+
+  it("shows two rows, and all of them when asked", async () => {
+    const main = await openCovers()
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    expect(choices()).toHaveLength(12)
+    // With the one that calibre found.
+    await main.user.click(
+      screen.getByRole("button", { name: "Show all 21 covers" }),
+    )
+    expect(choices()).toHaveLength(22)
+  })
+
+  it("leaves out a picture that cannot be downloaded", async () => {
+    const main = await openCovers()
+    main.api.downloadPicture.mockImplementation(async (address) => {
+      if (address === cover(2).preview) throw new Error("Gone.")
+      return new Uint8Array([7])
+    })
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    await waitFor(
+      () =>
+        expect(
+          within(dialog()).queryByRole("radio", { name: /^Cover 2,/ }),
+        ).toBeNull(),
+      { timeout: 3000 },
+    )
+  })
+
+  it("shows the details when no site has an answer", async () => {
+    const main = await open()
+    main.api.lookUp.mockResolvedValue({ ...FOUND, cover: null })
+    main.api.findCovers.mockRejectedValue(new Error("No answer."))
+    await startFromMenu(main, /^Look up details/)
+
+    expect(await screen.findByText("Emma (Annotated)")).toBeVisible()
+    expect(await screen.findByText("No answer.")).toBeVisible()
   })
 })
 

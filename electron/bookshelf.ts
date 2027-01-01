@@ -228,6 +228,14 @@ export class Bookshelf {
     this.announceShelf()
   }
 
+  /** What a search on the internet may know of a book. */
+  public queryFor(id: number): LookUpQuery {
+    const file = this.library?.find(id)
+    if (!file?.epub) throw new Error("This book is no longer in the Library.")
+    const { authors, isbn } = file.epub.details
+    return { title: nameOf(file), authors, isbn }
+  }
+
   /** Searches for a book on the internet, and changes nothing. */
   public lookUp(id: number): Promise<FoundDetails | null> {
     return this.calibre.lookUp(this.queryFor(id), this.stopping.lookUp.signal)
@@ -337,13 +345,6 @@ export class Bookshelf {
 
   private allFiles(): BookFile[] {
     return [...(this.library?.files ?? []), ...(this.kindle?.files ?? [])]
-  }
-
-  private queryFor(id: number): LookUpQuery {
-    const file = this.library?.find(id)
-    if (!file?.epub) throw new Error("This book is no longer in the Library.")
-    const { authors, isbn } = file.epub.details
-    return { title: nameOf(file), authors, isbn }
   }
 
   /** False when the search found nothing to add. */

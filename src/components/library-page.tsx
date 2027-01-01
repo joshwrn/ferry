@@ -201,8 +201,9 @@ export const LibraryPage = ({
       <LookUpDialog
         book={lookUp.book}
         isOpen={lookUp.isOpen}
-        onTake={(values) => {
+        onTake={(values, cover) => {
           editor.form.current?.fill(values)
+          if (cover) editor.form.current?.takePicture(cover)
           // So that the keys of Save and Revert work.
           editor.form.current?.focus()
         }}

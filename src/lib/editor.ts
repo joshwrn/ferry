@@ -9,6 +9,7 @@ import {
   valuesOf,
   type Changes,
 } from "@/lib/details-values"
+import type { Picture } from "@/lib/fit-cover"
 import { reasonOf } from "@/lib/reason"
 import { fetchShelf } from "@/lib/shelf"
 import { useLiveRef } from "@/lib/use-live-ref"
@@ -29,6 +30,8 @@ export type DetailsHandle = {
   takeBack: () => void
   /** Puts values in the fields, as if the user had typed them. */
   fill: (changes: Changes) => void
+  /** Makes the cover from a picture, as if the user had dropped it. */
+  takePicture: (picture: Picture) => void
 }
 
 export type Editor = {

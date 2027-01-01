@@ -20,6 +20,7 @@ import { CHANNELS, type Events, type Requests } from "../shared/ipc.ts"
 import { BOOK_FORMATS } from "./book-files.ts"
 import type { Bookshelf } from "./bookshelf.ts"
 import { ejectVolume } from "./eject.ts"
+import { findCovers } from "./find-covers.ts"
 import { VOLUMES } from "./kindle.ts"
 import { downloadPicture } from "./picture.ts"
 import type { SettingsStore } from "./settings.ts"
@@ -134,6 +135,9 @@ export const registerIpc = (
     downloadPicture(z.string().parse(value), net.fetch),
   )
   handle("lookUp", (value) => bookshelf.lookUp(Id.parse(value)))
+  handle("findCovers", (value) =>
+    findCovers(bookshelf.queryFor(Id.parse(value)), net.fetch),
+  )
   handle("fillIn", (value) => bookshelf.fillIn(Ids.parse(value)))
   handle("trashBooks", (value) =>
     bookshelf.trash(Ids.parse(value), (file) => shell.trashItem(file)),
