@@ -16,6 +16,8 @@ const api: Api = {
   getTransparency: () => ipcRenderer.invoke(CHANNELS.getTransparency),
   setTransparency: (isTransparent) =>
     ipcRenderer.invoke(CHANNELS.setTransparency, isTransparent),
+  getVersion: () => ipcRenderer.invoke(CHANNELS.getVersion),
+  checkForUpdates: () => ipcRenderer.invoke(CHANNELS.checkForUpdates),
 
   getShelf: () => ipcRenderer.invoke(CHANNELS.getShelf),
   getSetup: () => ipcRenderer.invoke(CHANNELS.getSetup),

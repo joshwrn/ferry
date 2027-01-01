@@ -1,4 +1,5 @@
 import {
+  app,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -27,6 +28,7 @@ import { goodreadsSearchFor } from "./goodreads.ts"
 import { VOLUMES } from "./kindle.ts"
 import { downloadPicture } from "./picture.ts"
 import type { SettingsStore } from "./settings.ts"
+import { checkForUpdates } from "./update-dialog.ts"
 
 type Answer<TName extends keyof Requests> = Awaited<ReturnType<Requests[TName]>>
 
@@ -108,6 +110,8 @@ export const registerIpc = (
   handle("setTransparency", (value) => {
     settings.set({ isTransparent: z.boolean().parse(value) })
   })
+  handle("getVersion", () => app.getVersion())
+  handle("checkForUpdates", checkForUpdates)
 
   handle("getShelf", () => bookshelf.getShelf())
   handle("getSetup", () => bookshelf.getSetup())

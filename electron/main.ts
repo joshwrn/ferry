@@ -9,6 +9,7 @@ import { declareCoverScheme, serveCovers } from "./cover-protocol.ts"
 import { Covers } from "./covers.ts"
 import { registerIpc, tellPage } from "./ipc.ts"
 import { restorableWindowState, SettingsStore } from "./settings.ts"
+import { checkForUpdates } from "./update-dialog.ts"
 
 const PAGE = path.join(__dirname, "../dist/index.html")
 
@@ -111,10 +112,31 @@ const showWindow = (settings: SettingsStore): void => {
   window.focus()
 }
 
-/** Electron's default menu, without its Help links to the web. */
-const buildMenu = (): Menu =>
+/** Electron's default menu, without its Help links to the web. The app menu lists its standard items, because
+ * a submenu replaces all of those that the role gives. */
+const buildMenu = (settings: SettingsStore): Menu =>
   Menu.buildFromTemplate([
-    { role: "appMenu" },
+    {
+      role: "appMenu",
+      submenu: [
+        { role: "about" },
+        {
+          label: "Check for Updates…",
+          click: () => {
+            showWindow(settings)
+            void checkForUpdates()
+          },
+        },
+        { type: "separator" },
+        { role: "services" },
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    },
     { role: "fileMenu" },
     { role: "editMenu" },
     { role: "viewMenu" },
@@ -126,7 +148,7 @@ const start = async (): Promise<void> => {
 
   const settings = new SettingsStore(app.getPath("userData"))
   nativeTheme.themeSource = settings.get("theme")
-  Menu.setApplicationMenu(buildMenu())
+  Menu.setApplicationMenu(buildMenu(settings))
   const dataFolder = app.getPath("userData")
   const covers = new Covers(path.join(dataFolder, "covers"), (key) =>
     bookshelf.findCoverFile(key),

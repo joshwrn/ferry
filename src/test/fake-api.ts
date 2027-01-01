@@ -87,6 +87,8 @@ export const installFakeApi = (
     setTheme: vi.fn(async () => {}),
     getTransparency: vi.fn(async () => true),
     setTransparency: vi.fn(async () => {}),
+    getVersion: vi.fn(async () => "1.2.3"),
+    checkForUpdates: vi.fn(async () => {}),
     getShelf: vi.fn(async () => current),
     getSetup: vi.fn(async () => ({
       offer: { path: "~/Books", problem: null },
