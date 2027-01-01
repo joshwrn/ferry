@@ -1,7 +1,15 @@
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-import { app, BrowserWindow, dialog, Menu, nativeTheme, screen } from "electron"
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  Menu,
+  nativeTheme,
+  screen,
+  type MenuItemConstructorOptions,
+} from "electron"
 
 import { TASKS } from "../shared/domain.ts"
 import { Bookshelf } from "./bookshelf.ts"
@@ -9,6 +17,7 @@ import { declareCoverScheme, serveCovers } from "./cover-protocol.ts"
 import { Covers } from "./covers.ts"
 import { registerIpc, tellPage } from "./ipc.ts"
 import { restorableWindowState, SettingsStore } from "./settings.ts"
+import { checkForUpdates } from "./update-dialog.ts"
 
 const PAGE = path.join(__dirname, "../dist/index.html")
 
@@ -111,10 +120,35 @@ const showWindow = (settings: SettingsStore): void => {
   window.focus()
 }
 
-/** Electron's default menu, without its Help links to the web. */
+const checkForUpdatesItem: MenuItemConstructorOptions = {
+  label: "Check for Updates…",
+  // Disabled until the answer is read, so that a second click does not ask twice.
+  click: (item) => {
+    item.enabled = false
+    void checkForUpdates().finally(() => {
+      item.enabled = true
+    })
+  },
+}
+
+/** Electron's default menu, without its Help links to the web, and with a check for updates. */
 const buildMenu = (): Menu =>
   Menu.buildFromTemplate([
-    { role: "appMenu" },
+    {
+      role: "appMenu",
+      submenu: [
+        { role: "about" },
+        checkForUpdatesItem,
+        { type: "separator" },
+        { role: "services" },
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    },
     { role: "fileMenu" },
     { role: "editMenu" },
     { role: "viewMenu" },

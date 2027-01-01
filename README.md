@@ -45,8 +45,9 @@ With [calibre](https://calibre-ebook.com) in the Applications folder, the app us
 - **Look up details**: finds the description and more of a book, in several editions, and many covers to choose from. It sends the
   title, the authors and the ISBN to Google, and the title and the first author to Open Library and Apple Books. With several books selected, it fills in missing descriptions and tags by itself.
 
-The app uses the internet only for that, and to get a cover that you drop from a website. **Find on Goodreads**,
-in the menu of a book, opens your browser on a search for its title.
+The app uses the internet only for that, to get a cover that you drop from a website, and for **Check for
+Updates…** in the Ferry menu, which asks GitHub for the latest version. It never checks by itself. **Find on
+Goodreads**, in the menu of a book, opens your browser on a search for its title.
 
 What it leaves to others: reading (KOReader does that), formats other than EPUB, deleting books from the Kindle,
 and a Kindle that connects without showing up as a disk. A book that you delete in KOReader comes back with the
