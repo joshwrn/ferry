@@ -40,8 +40,8 @@ const PlainCover = ({
         <span
           dir="auto"
           className={cn(
-            "line-clamp-5 text-left text-sm leading-snug font-medium wrap-anywhere",
-            marksOf(book).length > 0 && "pr-6",
+            // Always room for one mark, or the title would wrap anew as its mark fades out.
+            "line-clamp-5 pr-6 text-left text-sm leading-snug font-medium wrap-anywhere",
             marksOf(book).length > 1 && "pr-13",
           )}
         >

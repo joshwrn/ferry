@@ -418,6 +418,24 @@ describe("The Kindle", () => {
     expect(screen.getByRole("status")).toHaveTextContent(text)
   })
 
+  it("can be told to stop from the first moment, with the same button", async () => {
+    const { api, user, tellActivity } = await open(withStates())
+    api.sync.mockReturnValue(new Promise(() => {}))
+    const sync = button(/^Sync/)
+    await user.dblClick(sync)
+    expect(sync).toHaveTextContent("Stop")
+    expect(api.sync).toHaveBeenCalledOnce()
+    expect(api.stopSending).not.toHaveBeenCalled()
+
+    act(() =>
+      tellActivity({ label: "Syncing", done: 0, total: 2, canStop: true }),
+    )
+    await user.keyboard("{Enter}")
+    expect(api.stopSending).toHaveBeenCalledOnce()
+    expect(sync).toHaveTextContent("Stopping…")
+    expect(sync).toHaveFocus()
+  })
+
   it("has counts that show their books alone, and again all of them", async () => {
     const { user, changeShelf } = await open(withStates())
     expect(screen.getByText("4 books")).toBeVisible()
@@ -434,7 +452,7 @@ describe("The Kindle", () => {
     act(() => changeShelf(withStates({}, ["synced", "synced"])))
     await waitFor(() => expect(titles()).toEqual(["Book 1", "Book 2"]))
 
-    // One that comes in later does not bring the filter back.
+    // A book that comes in later does not turn the filter on again.
     act(() => changeShelf(withStates({}, ["synced", "synced", "missing"])))
     await waitFor(() => expect(titles()).toHaveLength(3))
   })

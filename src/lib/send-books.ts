@@ -1,4 +1,8 @@
-import { useMutation, type UseMutationResult } from "@tanstack/react-query"
+import {
+  useIsMutating,
+  useMutation,
+  type UseMutationResult,
+} from "@tanstack/react-query"
 import type { SendResult } from "@shared/domain"
 
 import { countBooks } from "@/lib/count-books"
@@ -14,7 +18,7 @@ export const describeSend = ({
   if (isCutOff)
     return {
       title: "The Kindle went away",
-      description: `${countBooks(sent)} arrived. Connect it again, and a Sync sends what is missing.`,
+      description: `${sent === 0 ? "No books" : countBooks(sent)} arrived. Connect it again, then send the rest.`,
     }
   if (failed.length > 0)
     return {
@@ -24,6 +28,12 @@ export const describeSend = ({
   return null
 }
 
+const SEND_KEY = ["send"]
+
+/** Whether books are on their way, or are about to be. */
+export const useIsSending = (): boolean =>
+  useIsMutating({ mutationKey: SEND_KEY }) > 0
+
 /** Sends books in one of the ways that main has. */
 export const useSendBooks = (): UseMutationResult<
   void,
@@ -31,6 +41,7 @@ export const useSendBooks = (): UseMutationResult<
   () => Promise<SendResult>
 > =>
   useMutation({
+    mutationKey: SEND_KEY,
     mutationFn: async (send) => {
       const message = describeSend(await send())
       if (message) toast.add({ type: "warning", ...message })

@@ -13,7 +13,7 @@ import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
-import { BookMarks } from "@/components/book-marks"
+import { BookMarks, marksOf } from "@/components/book-marks"
 import { BookMenu } from "@/components/book-menu"
 
 export const VIEWS = ["grid", "list"] as const
@@ -133,7 +133,12 @@ const BookOption = ({
     <div
       role="option"
       aria-selected={isSelected}
-      aria-label={[book.name, ...book.details.authors].join(", ")}
+      // A screen reader does not go inside an option, so the marks are said here.
+      aria-label={[
+        book.name,
+        ...book.details.authors,
+        ...marksOf(book).map(({ label }) => label),
+      ].join(", ")}
       tabIndex={isTabStop ? 0 : -1}
       data-book={book.id}
       onClick={onPress}

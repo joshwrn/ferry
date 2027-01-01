@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from "react"
+import { useRef, type ReactElement } from "react"
 import { BookPlusIcon, SearchXIcon } from "lucide-react"
 import type { Activity, Shelf } from "@shared/domain"
 
@@ -70,14 +70,7 @@ export const LibraryPage = ({
   const searchField = useRef<HTMLInputElement>(null)
   const activity = useActivity()
 
-  // The last book of a filter can leave it, as in a Sync, and then there is no button to turn it off.
-  const { query } = search
-  const filter = books.some(({ state }) => state === search.state)
-    ? search.state
-    : null
-  useEffect(() => {
-    if (search.state && !filter) onSearch({ query, state: null })
-  }, [search.state, filter])
+  const { query, state: filter } = search
   const filtered = filter
     ? books.filter(({ state }) => state === filter)
     : books

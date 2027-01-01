@@ -64,7 +64,7 @@ export const BookMarks = ({
                   className={cn(
                     "flex size-6 items-center justify-center rounded-full",
                     isOnCover
-                      ? "bg-black/60 text-white"
+                      ? "bg-black/60 text-white backdrop-blur-sm"
                       : "text-muted-foreground",
                   )}
                 />

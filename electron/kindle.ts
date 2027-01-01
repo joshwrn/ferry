@@ -72,7 +72,8 @@ const isMounted = async (folder: string): Promise<boolean> => {
 /** A book to send, and the file that it replaces on the Kindle. */
 export type Delivery = { book: BookFile; replaces: BookFile | null }
 
-const inMegabytes = (bytes: number): string => `${Math.ceil(bytes / 1e6)} MB`
+const inMegabytes = (bytes: number): string =>
+  `${Math.ceil(bytes / 1e6).toLocaleString()} MB`
 
 /** The most room that the books take at one moment. A book that is replaced gives its room back only
  * after the new one is written. */
