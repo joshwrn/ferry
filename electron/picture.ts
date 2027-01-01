@@ -6,9 +6,13 @@ const TIMEOUT = 20_000
 /** Not `file:`, which would read any file of the Mac. */
 const PROTOCOLS = ["https:", "http:", "data:"]
 
+/** The second is what a website says of a file that it knows nothing about. */
+const PICTURE_TYPE = /^(image\/|(application|binary)\/octet-stream)/
+
 type Fetch = (address: string, init: RequestInit) => Promise<Response>
 
-const download = async (
+/** Gets a picture from a website. Only the page finds out whether it is one that the app can read. */
+export const downloadPicture = async (
   address: string,
   fetchFromWeb: Fetch,
 ): Promise<Uint8Array> => {
@@ -17,11 +21,16 @@ const download = async (
     throw new Error(`A picture cannot come from ${protocol}`)
   // Many pages hold a small picture in its own address, which Chromium's `net` does not read.
   const get = protocol === "data:" ? fetch : fetchFromWeb
-  const { ok, status, body } = await get(address, {
+  const { ok, status, body, headers } = await get(address, {
     credentials: "omit",
     signal: AbortSignal.timeout(TIMEOUT),
   })
   if (!ok || !body) throw new Error(`The website answered ${status}.`)
+  const type = headers.get("content-type") ?? ""
+  if (!PICTURE_TYPE.test(type)) {
+    await body.cancel()
+    throw new Error(`This is not a picture, but ${type}.`)
+  }
   const chunks: Uint8Array[] = []
   let size = 0
   for await (const chunk of body) {
@@ -30,20 +39,4 @@ const download = async (
     chunks.push(chunk)
   }
   return Buffer.concat(chunks)
-}
-
-/** Gets a picture from a website. What comes back can be anything, and only the page finds out whether it
- * is a picture. */
-export const downloadPicture = async (
-  address: string,
-  fetchFromWeb: Fetch,
-): Promise<Uint8Array> => {
-  try {
-    return await download(address, fetchFromWeb)
-  } catch (error) {
-    console.error(error)
-    throw new Error(
-      "This picture could not be downloaded. Save it first, then drop the file here.",
-    )
-  }
 }

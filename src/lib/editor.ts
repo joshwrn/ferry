@@ -64,6 +64,7 @@ export const useEditor = (shelf: Shelf | undefined): Editor => {
   const form = useRef<DetailsHandle>(null)
   const showBook = useRef<(id: number) => void>(null)
   const unsaved = useRef(new Map<number, UnsavedEdit>())
+  const lastLeave = useRef<Promise<void>>(Promise.resolve())
 
   const save: Editor["save"] = async (book, changes) => {
     await window.api.updateBook(book.id, editOf(book, changes))
@@ -145,9 +146,15 @@ export const useEditor = (shelf: Shelf | undefined): Editor => {
     panel,
     form,
     showBook,
-    saveChanges: async () => form.current?.save() ?? true,
+    saveChanges: async () => {
+      // The user can have closed the panel a moment ago, and that save is then still on its way.
+      await lastLeave.current
+      return form.current?.save() ?? true
+    },
     save,
-    saveAfterLeaving: (book, changes) => leave.mutate({ book, changes }),
+    saveAfterLeaving: (book, changes) => {
+      lastLeave.current = leave.mutateAsync({ book, changes })
+    },
     takeUnsaved: (id) => {
       const edit = unsaved.current.get(id) ?? null
       if (edit) toast.close(toastId(id))

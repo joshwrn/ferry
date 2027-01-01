@@ -59,14 +59,18 @@ export const pastedPicture = (data: DataTransfer): File | undefined => {
   return text === "" || /^https?:\/\/\S+$/.test(text) ? fileIn(data) : undefined
 }
 
-/** The picture of a drop: a file, or the address of a picture on a website. */
-export const droppedPicture = (
-  data: DataTransfer,
-): File | string | undefined => {
-  // A picture that is a link gives the address of the link, and its own only in the HTML.
+/** A picture as a file, or the addresses on a website where it can be, the best one first. */
+export type Picture = File | string[]
+
+export const droppedPicture = (data: DataTransfer): Picture => {
   const image = new DOMParser()
     .parseFromString(data.getData("text/html"), "text/html")
     .querySelector("img")
-  const addresses = [image?.getAttribute("src") ?? "", data.getData("URL")]
-  return fileIn(data) ?? addresses.find((address) => URL.canParse(address))
+  // The first is what the user sees, where the `src` can be a small or an empty picture until the page has
+  // loaded. But for a picture that is a link, the first is where the link goes.
+  const addresses = [data.getData("URL"), image?.getAttribute("src") ?? ""]
+  return (
+    fileIn(data) ??
+    [...new Set(addresses)].filter((address) => URL.canParse(address))
+  )
 }
