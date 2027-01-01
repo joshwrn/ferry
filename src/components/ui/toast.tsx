@@ -40,7 +40,7 @@ const ToastViewport = ({
   <ToastPrimitive.Viewport
     data-slot="toast-viewport"
     className={cn(
-      "pointer-events-none fixed inset-x-4 top-4 z-50 mx-auto w-auto max-w-sm outline-none sm:left-1/2 sm:mx-0 sm:w-full sm:-translate-x-1/2",
+      "pointer-events-none fixed inset-x-4 top-14 z-50 mx-auto w-auto max-w-sm outline-none sm:left-1/2 sm:mx-0 sm:w-full sm:-translate-x-1/2",
       className,
     )}
     {...props}
@@ -101,7 +101,7 @@ const ToastTitle = ({
 }: ToastPrimitive.Title.Props): ReactElement => (
   <ToastPrimitive.Title
     data-slot="toast-title"
-    className={cn("text-sm font-medium", className)}
+    className={cn("text-sm font-medium wrap-anywhere", className)}
     {...props}
   />
 )

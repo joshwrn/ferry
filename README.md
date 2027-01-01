@@ -19,7 +19,10 @@ bun run dev
 | `bun run lint`      | Runs Biome's linter                              |
 | `bun run format`    | Formats with Biome                               |
 
+On the first launch the app asks where the books live, and offers to copy them in from calibre. Each book
+goes to `Author/Title/Title - Author.epub`. Calibre's own library is only read.
+
 - `electron/`: the main process, which does all the work
 - `shared/`: the types and channels that both sides use
 - `src/`: the React app
-- `docs/`: how it looks, how it is written, and what must not break
+- `docs/`: how it looks, how it is written, what must not break, and why it is so (`docs/adr/`)

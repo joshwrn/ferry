@@ -1,30 +1,67 @@
 import { useState, type ReactElement } from "react"
-import { BookOpenIcon } from "lucide-react"
 
+import { useAddBooks } from "@/lib/add-books"
+import { useShelf } from "@/lib/shelf"
 import { useShortcut } from "@/lib/shortcuts"
 import { useAppliedTheme } from "@/lib/theme"
+import { DropZone } from "@/components/drop-zone"
+import { FirstRun } from "@/components/first-run"
+import { LibraryPage } from "@/components/library-page"
+import { MissingLibrary } from "@/components/missing-library"
 import { SettingsDialog } from "@/components/settings/settings-dialog"
-import { StatusBar } from "@/components/status-bar"
+import { ShelfSkeleton } from "@/components/shelf-skeleton"
 import { Toolbar } from "@/components/toolbar"
 
 export const App = (): ReactElement => {
   const [isSettingsOpen, setSettingsOpen] = useState(false)
+  const shelf = useShelf().data
+  const [query, setQuery] = useState("")
+  // The new books say that they are in, so no search may hide them.
+  const addBooks = useAddBooks({ onAdded: () => setQuery("") })
   useAppliedTheme()
-  useShortcut("openSettings", () => setSettingsOpen(true))
+
+  const openSettings = (): void => setSettingsOpen(true)
+  const chooseBooks = (): void =>
+    addBooks.mutate(() => window.api.chooseBooks())
+  const hasLibrary =
+    shelf !== undefined &&
+    shelf.libraryFolder !== null &&
+    shelf.libraryProblem === null
+  useShortcut("openSettings", openSettings)
+  useShortcut("addBooks", hasLibrary ? chooseBooks : null)
+
+  const renderPage = (): ReactElement | null => {
+    if (!shelf) return <ShelfSkeleton />
+    if (!shelf.libraryFolder) return <FirstRun />
+    if (!shelf.libraryProblem) return null
+    return (
+      <MissingLibrary
+        folder={shelf.libraryFolder}
+        problem={shelf.libraryProblem}
+      />
+    )
+  }
 
   return (
-    <div className="flex h-screen flex-col bg-page-surface">
-      <Toolbar onOpenSettings={() => setSettingsOpen(true)} />
-      <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-        <BookOpenIcon
-          aria-hidden="true"
-          className="size-8 text-muted-foreground"
-          strokeWidth={1.25}
+    <DropZone
+      isEnabled={hasLibrary}
+      onDrop={(files) => addBooks.mutate(() => window.api.addDropped(files))}
+    >
+      {hasLibrary ? (
+        <LibraryPage
+          books={shelf.books}
+          query={query}
+          onSearch={setQuery}
+          onAdd={chooseBooks}
+          onOpenSettings={openSettings}
         />
-        <h1 className="text-lg font-medium">No books yet</h1>
-      </main>
-      <StatusBar />
+      ) : (
+        <>
+          <Toolbar tools={null} onOpenSettings={openSettings} />
+          <main className="flex min-h-0 flex-1 flex-col">{renderPage()}</main>
+        </>
+      )}
       <SettingsDialog isOpen={isSettingsOpen} onOpenChange={setSettingsOpen} />
-    </div>
+    </DropZone>
   )
 }

@@ -1,0 +1,261 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactElement,
+} from "react"
+import type { Book } from "@shared/domain"
+
+import type { Selection } from "@/lib/selection"
+import { pressShelfKey } from "@/lib/shelf-keys"
+import { cn } from "@/lib/utils"
+import { BookCover, ProblemMark } from "@/components/book-cover"
+import { BookMenu } from "@/components/book-menu"
+
+export const VIEWS = ["grid", "list"] as const
+
+export type View = (typeof VIEWS)[number]
+
+const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
+
+const seriesOf = ({ details }: Book): string =>
+  details.series ? `${details.series.name} ${details.series.number}` : ""
+
+const GridBook = ({
+  book,
+  isSelected,
+}: {
+  book: Book
+  isSelected: boolean
+}): ReactElement => (
+  <>
+    <BookCover
+      book={book}
+      className={cn(
+        "outline-offset-3",
+        isSelected && "outline-2 outline-foreground/70",
+      )}
+    />
+    <span className="flex flex-col gap-0.5">
+      <span
+        dir="auto"
+        title={book.name}
+        className="line-clamp-2 text-left text-sm leading-snug font-medium wrap-anywhere"
+      >
+        {book.name}
+      </span>
+      <span className="truncate text-xs text-muted-foreground">
+        {book.details.authors.join(", ")}
+      </span>
+    </span>
+  </>
+)
+
+/** The columns of the list. The series and the date give way when the list is narrow. */
+const LIST_COLUMNS =
+  "grid grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)] items-center gap-x-4 px-3 @2xl:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_6.5rem]"
+
+const ListBook = ({ book }: { book: Book }): ReactElement => (
+  <>
+    <BookCover book={book} isSmall />
+    <span className="flex min-w-0 items-center gap-2">
+      <span
+        dir="auto"
+        title={book.name}
+        className="truncate text-left font-medium"
+      >
+        {book.name}
+      </span>
+      {book.problem && (
+        <ProblemMark
+          problem={book.problem}
+          className="static size-5 shrink-0 bg-transparent text-warning-foreground"
+        />
+      )}
+    </span>
+    <span className="truncate text-muted-foreground">
+      {book.details.authors.join(", ")}
+    </span>
+    <span className="hidden truncate text-muted-foreground @2xl:block">
+      {seriesOf(book)}
+    </span>
+    <span className="hidden text-right text-muted-foreground tabular-nums @2xl:block">
+      {DATE.format(book.addedAt)}
+    </span>
+  </>
+)
+
+const ListHeader = (): ReactElement => (
+  <div
+    aria-hidden="true"
+    className={cn(LIST_COLUMNS, "pb-2 text-xs text-muted-foreground")}
+  >
+    <span />
+    <span>Title</span>
+    <span>Author</span>
+    <span className="hidden @2xl:block">Series</span>
+    <span className="hidden text-right @2xl:block">Added</span>
+  </div>
+)
+
+/** The last of many new books should not have to wait for all the others. */
+const MAX_STAGGER = 12
+
+const arrivalStyle = (arrival: number): CSSProperties => ({
+  "--stagger": `${Math.min(arrival, MAX_STAGGER) * 40}ms`,
+})
+
+/** One book, which a click selects. */
+const BookOption = ({
+  book,
+  view,
+  isSelected,
+  isTabStop,
+  arrival,
+  onPress,
+  onSettled,
+}: {
+  book: Book
+  view: View
+  isSelected: boolean
+  isTabStop: boolean
+  /** Its place among the books that have just come in, or null for one that was here. */
+  arrival: number | null
+  onPress: (event: MouseEvent) => void
+  onSettled: () => void
+}): ReactElement => {
+  const isNew = arrival !== null
+  const row = cn(
+    LIST_COLUMNS,
+    "rounded-lg py-1.5 text-sm",
+    isSelected ? "bg-foreground/10" : "hover:bg-foreground/5",
+  )
+
+  return (
+    <div
+      role="option"
+      aria-selected={isSelected}
+      aria-label={[book.name, ...book.details.authors].join(", ")}
+      tabIndex={isTabStop ? 0 : -1}
+      data-book={book.id}
+      onClick={onPress}
+      onAnimationEnd={isNew ? onSettled : undefined}
+      style={isNew ? arrivalStyle(arrival) : undefined}
+      className={cn(
+        // Room for the focus ring, and for the fade at the top.
+        "scroll-mt-4 scroll-mb-3",
+        view === "grid"
+          ? "flex flex-col gap-2.5 rounded-md outline-offset-4"
+          : row,
+        isNew && "animate-materialize",
+      )}
+    >
+      {view === "grid" ? (
+        <GridBook book={book} isSelected={isSelected} />
+      ) : (
+        <ListBook book={book} />
+      )}
+    </div>
+  )
+}
+
+/** The books, as covers or as a list. */
+export const BookList = ({
+  books,
+  view,
+  arrangement,
+  selection,
+  freshIds,
+  onSettled,
+  onTrash,
+}: {
+  books: Book[]
+  view: View
+  /** Names the search and the order. Another one starts at the top. */
+  arrangement: string
+  selection: Selection
+  /** The books that have just come in, which arrive with a movement. */
+  freshIds: ReadonlySet<number>
+  onSettled: (id: number) => void
+  onTrash: () => void
+}): ReactElement => {
+  const scroller = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const arrivals = new Map(
+    books
+      .filter(({ id }) => freshIds.has(id))
+      .map(({ id }, index) => [id, index]),
+  )
+  // One book takes the focus from Tab, and the arrow keys move it.
+  const tabStop = selection.current ?? books[0]?.id
+  const [firstNewId] = arrivals.keys()
+  const hasNew = firstNewId !== undefined
+
+  const scrollToBook = (id: number | null | undefined): void => {
+    const book = list.current?.querySelector(`[data-book="${id}"]`)
+    // Chromium answers with a promise, and an effect must not return one.
+    void book?.scrollIntoView({ block: "nearest" })
+  }
+
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0
+  }, [arrangement])
+
+  // A cover and a row have different heights, so the other view would show other books.
+  useLayoutEffect(() => scrollToBook(selection.current), [view])
+
+  // A new book lands where the order puts it, which can be far from what is on the screen.
+  useEffect(() => {
+    if (hasNew) scrollToBook(firstNewId)
+  }, [hasNew])
+
+  return (
+    <BookMenu books={selection.books} onTrash={onTrash}>
+      <div
+        ref={scroller}
+        className="@container min-h-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_0.75rem)] px-6 pt-2 pb-8"
+        onClick={({ target, currentTarget }) => {
+          if (target === currentTarget || target === list.current)
+            selection.clear()
+        }}
+        onContextMenuCapture={(event) => {
+          const target = event.target as Element
+          const id = target.closest("[data-book]")?.getAttribute("data-book")
+          // There is no menu for the space between books.
+          if (id) selection.pressRight(Number(id))
+          else event.stopPropagation()
+        }}
+      >
+        {view === "list" && <ListHeader />}
+        <div
+          ref={list}
+          role="listbox"
+          aria-label="Books"
+          aria-multiselectable="true"
+          onKeyDown={(event) => pressShelfKey(event, books, selection, onTrash)}
+          className={cn(
+            "grid",
+            view === "grid"
+              ? "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-7 pt-1"
+              : "grid-cols-1",
+          )}
+        >
+          {books.map((book) => (
+            <BookOption
+              key={book.id}
+              book={book}
+              view={view}
+              isSelected={selection.has(book.id)}
+              isTabStop={book.id === tabStop}
+              arrival={arrivals.get(book.id) ?? null}
+              onPress={(event) => selection.press(book.id, event)}
+              onSettled={() => onSettled(book.id)}
+            />
+          ))}
+        </div>
+      </div>
+    </BookMenu>
+  )
+}

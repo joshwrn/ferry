@@ -81,7 +81,7 @@ The whole window is the macOS sidebar vibrancy, and the page is a tint over it, 
 It is on by default. Settings → Appearance → Transparent window turns it off, and then the page is
 opaque. `[data-transparent]` in `index.css` gives `--page-surface` an alpha.
 
-- **The window is one plane.** `app.tsx` paints `--page-surface` once, behind the toolbar, the page and
+- **The window is one plane.** `drop-zone.tsx` paints `--page-surface` once, behind the toolbar, the page and
   the status bar. No surface inside it fills with `bg-page-surface` again: on a translucent
   page a second coat doubles the tint and draws a darker box.
 - **A fade over scrolled content is a mask, not a gradient of the page fill.** A gradient from a
@@ -160,4 +160,5 @@ The grabbing cursor of a surface that is being dragged is not such an effect, an
   fields stay selectable automatically.
 - **Selected text is `--highlight`**, and it is opaque. Nothing else gets that colour.
 - **A selected book is a ring**, not a fill: `ring-2 ring-foreground/70` around its cover, with a gap. A
-  cover can have any colour, and a tint over it would change the picture.
+  cover can have any colour, and a tint over it would change the picture. In the list the whole row is
+  selected, so there it is a fill.

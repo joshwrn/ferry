@@ -19,6 +19,7 @@ into an ADR first.
 ## Where things are
 
 - `CONTEXT.md` is the words this app uses. `docs/invariants.md` is what must never break.
+  `docs/adr/` is why.
 - `docs/design.md`, `docs/react.md` and `docs/typescript.md` are how the code and the pages are written.
   Read `docs/design.md` before you change what the user sees.
 - `electron/` is the main process. It does all the work and holds the truth. `electron/preload.ts` is

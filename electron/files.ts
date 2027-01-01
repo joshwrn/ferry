@@ -1,0 +1,221 @@
+import { randomUUID } from "node:crypto"
+import { createReadStream, createWriteStream, type Dirent } from "node:fs"
+import {
+  lstat,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+} from "node:fs/promises"
+import path from "node:path"
+import { pipeline } from "node:stream/promises"
+
+const DRAFT = /^\.bc-.*\.part$/
+
+const MAX_CHARACTERS = 80
+/** A file name holds two parts, ` - `, ` (2)` and `.epub`, in the 255 bytes that the disk allows. */
+const MAX_BYTES = 118
+
+/** One form for names that are the same to the disk. macOS lists `é` from a FAT32 disk as two
+ * characters, and the disks ignore case. To them `ß` is `ss` as well, which only `toUpperCase` knows. */
+export const canonical = (name: string): string =>
+  name.normalize("NFC").toUpperCase().toLowerCase()
+
+const shorten = (text: string): string => {
+  let short = ""
+  let length = 0
+  for (const character of text) {
+    if (length === MAX_CHARACTERS) break
+    if (Buffer.byteLength(short + character) > MAX_BYTES) break
+    short += character
+    length += 1
+  }
+  return short
+}
+
+/** A part of a path that the Mac and the Kindle both accept. */
+export const safeName = (text: string | null | undefined): string => {
+  const name = (text ?? "")
+    .normalize("NFC")
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, "_")
+    .replace(/^[.\s]+/, "")
+  return shorten(name).replace(/[.\s]+$/, "") || "Unknown"
+}
+
+const hasCode = (error: unknown, ...codes: string[]): boolean =>
+  error instanceof Error &&
+  "code" in error &&
+  typeof error.code === "string" &&
+  codes.includes(error.code)
+
+const isMissing = (error: unknown): boolean => hasCode(error, "ENOENT")
+
+/** The whole disk went away, which says nothing about one file or folder on it. */
+export const isDiskGone = (error: unknown): boolean =>
+  hasCode(error, "ENXIO", "ENODEV")
+
+export const listNames = async (folder: string): Promise<string[]> => {
+  try {
+    return await readdir(folder)
+  } catch (error) {
+    if (isMissing(error)) return []
+    throw error
+  }
+}
+
+export const isFolder = async (folder: string): Promise<boolean> => {
+  try {
+    return (await stat(folder)).isDirectory()
+  } catch (error) {
+    if (isMissing(error)) return false
+    throw error
+  }
+}
+
+/** macOS asks the user before an app may read a folder such as Documents, and the user can say no. */
+export const isForbidden = (error: unknown): boolean =>
+  hasCode(error, "EPERM", "EACCES")
+
+/** Asks the disk, because only the disk knows which names are the same to it. */
+const isTaken = async (place: string): Promise<boolean> => {
+  try {
+    await lstat(place)
+    return true
+  } catch (error) {
+    if (isMissing(error)) return false
+    throw error
+  }
+}
+
+/** Makes a folder in one that is there. It never makes the folders above it. */
+export const makeFolder = async (folder: string): Promise<void> => {
+  try {
+    await mkdir(folder)
+  } catch (error) {
+    if (!hasCode(error, "EEXIST")) throw error
+  }
+}
+
+/** The path of a name inside a folder, in the case that it already has there. */
+export const existingPath = async (
+  folder: string,
+  name: string,
+): Promise<string> => {
+  const names = await listNames(folder)
+  const same = names.find((other) => canonical(other) === canonical(name))
+  return path.join(folder, same ?? name)
+}
+
+/** A file path in this folder that nothing has: `Title - Author (2).epub` when the first is taken. */
+export const freePath = async (
+  folder: string,
+  name: string,
+  extension: string,
+): Promise<string> => {
+  let place = path.join(folder, name + extension)
+  for (let number = 2; await isTaken(place); number += 1)
+    place = path.join(folder, `${name} (${number})${extension}`)
+  return place
+}
+
+/** Removes folders that are left with nothing in them but what Finder writes. It goes up from `folder`,
+ * and never as far as `root`. */
+export const removeEmptyFolders = async (
+  folder: string,
+  root: string,
+): Promise<void> => {
+  const relative = path.relative(root, folder)
+  if (relative === "" || relative.startsWith("..")) return
+  const names = await listNames(folder)
+  if (names.some((name) => name !== ".DS_Store")) return
+  await rm(path.join(folder, ".DS_Store"), { force: true })
+  try {
+    // It fails when something has just come in.
+    await rmdir(folder)
+  } catch {
+    return
+  }
+  await removeEmptyFolders(path.dirname(folder), root)
+}
+
+/** Copies a file beside its destination, whole and on the disk, and gives the path of the copy. The
+ * name starts with a dot and does not end in `.epub`, so neither this app nor KOReader takes it for a
+ * book.
+ *
+ * It copies the bytes alone. `copyFile` also takes what macOS keeps about a file, and a Kindle then
+ * gets a second file, `._Title.epub`, for it. */
+const writeDraft = async (
+  source: string,
+  destination: string,
+): Promise<string> => {
+  const draft = path.join(path.dirname(destination), `.bc-${randomUUID()}.part`)
+  try {
+    await pipeline(
+      createReadStream(source),
+      createWriteStream(draft, { flags: "wx", flush: true }),
+    )
+    return draft
+  } catch (error) {
+    await rm(draft, { force: true }).catch(() => {})
+    throw error
+  }
+}
+
+const moveDraft = async (draft: string, destination: string): Promise<void> => {
+  try {
+    await rename(draft, destination)
+  } catch (error) {
+    await rm(draft, { force: true }).catch(() => {})
+    throw error
+  }
+}
+
+/** Copies a file to a name that nothing in the folder has. It fails when the name is taken. */
+export const placeNew = async (
+  source: string,
+  destination: string,
+): Promise<void> => {
+  const draft = await writeDraft(source, destination)
+
+  // `rename` overwrites, so this looks at the last moment.
+  if (await isTaken(destination)) {
+    await rm(draft, { force: true })
+    throw new Error(`${path.basename(destination)} is already there.`)
+  }
+  await moveDraft(draft, destination)
+}
+
+export type FoundFiles = {
+  files: string[]
+  /** What a write that was cut off has left behind. */
+  drafts: string[]
+}
+
+/** Every file under a folder, in order. Names that start with a dot are left out. A folder that
+ * `canEnter` turns down is left alone, and so is one inside it that cannot be opened. */
+export const walk = async (
+  folder: string,
+  canEnter: (entries: Dirent[]) => boolean = () => true,
+): Promise<FoundFiles> => {
+  const entries = await readdir(folder, { withFileTypes: true })
+  const found: FoundFiles = { files: [], drafts: [] }
+  if (!canEnter(entries)) return found
+
+  for (const entry of entries.toSorted((a, b) => (a.name < b.name ? -1 : 1))) {
+    const entryPath = path.join(folder, entry.name)
+    if (DRAFT.test(entry.name)) found.drafts.push(entryPath)
+    if (entry.name.startsWith(".")) continue
+    if (entry.isFile()) found.files.push(entryPath)
+    if (!entry.isDirectory()) continue
+    try {
+      const inside = await walk(entryPath, canEnter)
+      found.files.push(...inside.files)
+      found.drafts.push(...inside.drafts)
+    } catch (error) {
+      if (isDiskGone(error)) throw error
+    }
+  }
+  return found
+}

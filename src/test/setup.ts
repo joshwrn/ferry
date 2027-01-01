@@ -15,3 +15,6 @@ afterEach(() => {
   cleanup()
   localStorage.clear()
 })
+
+// jsdom has no layout, so it has no scrolling either.
+Element.prototype.scrollIntoView = () => {}

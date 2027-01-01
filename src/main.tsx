@@ -20,8 +20,8 @@ if (!root) throw new Error("index.html has no #root")
 
 applyStoredTheme()
 
-/** Only the page changes what it asks main for, and each change writes the cache, so an answer never
- * becomes stale on its own. */
+/** An answer of main stays good until something changes it. The page writes its own changes in the cache,
+ * and main says when the Shelf has changed (`lib/shelf.ts`). */
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error) => toast.add({ type: "error", title: reasonOf(error) }),

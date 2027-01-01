@@ -18,7 +18,7 @@ export const SettingsSection = ({
           {title}
         </h2>
         {description && (
-          <p className="text-sm text-pretty text-muted-foreground">
+          <p className="text-sm text-pretty wrap-anywhere text-muted-foreground">
             {description}
           </p>
         )}

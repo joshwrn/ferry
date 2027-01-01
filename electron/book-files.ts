@@ -1,0 +1,130 @@
+import { rm, stat } from "node:fs/promises"
+import path from "node:path"
+
+import { EpubError, readEpub, type Epub } from "./epub/index.ts"
+import { canonical, isDiskGone, walk } from "./files.ts"
+import { CALIBRE_DATABASE } from "./folders.ts"
+
+/** An EPUB that a scan found. */
+export type BookFile = {
+  /** The page names a book by this number, and never by a path. */
+  id: number
+  path: string
+  size: number
+  modifiedAt: number
+  addedAt: number
+  /** Null when the book cannot be read, and then `problem` says why. */
+  epub: Epub | null
+  problem: string | null
+}
+
+let lastId = 0
+
+const EPUB = /\.epub$/i
+
+export const isEpubName = (name: string): boolean => EPUB.test(name)
+
+/** How many books are open at once. */
+const READERS = 8
+
+const readBook = async (
+  bookPath: string,
+): Promise<Pick<BookFile, "epub" | "problem">> => {
+  try {
+    return { epub: await readEpub(bookPath), problem: null }
+  } catch (error) {
+    if (error instanceof EpubError)
+      return { epub: null, problem: error.message }
+    if (isDiskGone(error)) throw error
+    return { epub: null, problem: "The disk could not read this file." }
+  }
+}
+
+const mapInOrder = async <TItem, TResult>(
+  items: TItem[],
+  limit: number,
+  map: (item: TItem) => Promise<TResult>,
+): Promise<TResult[]> => {
+  const results: TResult[] = new Array(items.length)
+  const queue = items.entries()
+  const work = async (): Promise<void> => {
+    for (const [index, item] of queue) results[index] = await map(item)
+  }
+  await Promise.all(Array.from({ length: limit }, work))
+  return results
+}
+
+/** When a book came in. An edit replaces the file, so the age of its folder tells. At the top of the
+ * Library the file has only its own. */
+const findAddedAt = async (
+  bookPath: string,
+  root: string,
+  fileBirth: number,
+): Promise<number> => {
+  const folder = path.dirname(bookPath)
+  if (folder === root) return fileBirth
+  return (await stat(folder).catch(() => null))?.birthtimeMs ?? fileBirth
+}
+
+/** Finds what was known about a path. Another case, or another form of an accent, is the same file, but
+ * not on a disk that has both: then each keeps its own number. */
+const matchKnown = (
+  known: BookFile[],
+  paths: string[],
+): ((bookPath: string) => BookFile | undefined) => {
+  const present = new Set(paths)
+  const byPath = new Map(known.map((file) => [file.path, file]))
+  const byName = new Map(
+    known
+      .filter((file) => !present.has(file.path))
+      .map((file) => [canonical(file.path), file]),
+  )
+  return (bookPath) => {
+    const exact = byPath.get(bookPath)
+    if (exact) return exact
+    const name = canonical(bookPath)
+    const same = byName.get(name)
+    byName.delete(name)
+    return same
+  }
+}
+
+/** Every book under a folder. A file that `known` already has keeps its number, and is not read again
+ * while its size and time are the same. */
+export const scanBooks = async (
+  root: string,
+  known: BookFile[],
+): Promise<BookFile[]> => {
+  const { files, drafts } = await walk(
+    root,
+    (entries) =>
+      !entries.some(
+        (entry) => entry.isFile() && entry.name === CALIBRE_DATABASE,
+      ),
+  )
+  for (const draft of drafts) await rm(draft, { force: true })
+
+  const paths = files.filter((file) => isEpubName(file))
+  const findKnown = matchKnown(known, paths)
+
+  const books = await mapInOrder(paths, READERS, async (bookPath) => {
+    const found = await stat(bookPath).catch(() => null)
+    // It was moved away during the scan, and the watcher asks for another one.
+    if (!found) return null
+    const { size, mtimeMs, birthtimeMs } = found
+    const before = findKnown(bookPath)
+    const isSame =
+      before?.epub && before.size === size && before.modifiedAt === mtimeMs
+    const { epub, problem } = isSame ? before : await readBook(bookPath)
+    return {
+      id: before?.id ?? ++lastId,
+      path: bookPath,
+      size,
+      modifiedAt: mtimeMs,
+      addedAt: await findAddedAt(bookPath, root, birthtimeMs),
+      epub,
+      problem,
+    }
+  })
+  return books.filter((book) => book !== null)
+}
