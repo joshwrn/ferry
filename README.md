@@ -4,6 +4,11 @@ A Mac app that carries EPUBs between the Mac and KOReader on a Kindle. It keeps 
 calibre does, and edits their details and covers.
 It is built with Electron, Vite, React and TypeScript. There is no server, and it works without the internet.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ferry-dark.png" />
+  <img src="docs/images/ferry-light.png" alt="Ferry: the covers of the Library, and the details of one book beside them" />
+</picture>
+
 ```bash
 bun install
 bun run dev
