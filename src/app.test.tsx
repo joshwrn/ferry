@@ -389,7 +389,7 @@ describe("The Kindle", () => {
       "Kindle found",
       { folder: null, isConnected: false, foundFolder: "/Volumes/Kindle" },
     ],
-  ])("is described as: %s", async (text, kindle: Partial<KindleStatus>) => {
+  ])("is described as: %s", async (text, kindle) => {
     await open(withStates({ canEject: false, ...kindle }))
 
     const status = screen.getByRole("status")
@@ -454,7 +454,7 @@ describe("The Kindle", () => {
   it("shows how far each book is read", async () => {
     const readings = [
       makeReading({ progress: 0.55, secondsRead: 2880 }),
-      makeReading({ status: "finished" }),
+      makeReading({ status: "finished", secondsRead: 95_760 }),
       null,
       makeReading({ status: "onHold", progress: 0.3 }),
     ]
@@ -482,6 +482,7 @@ describe("The Kindle", () => {
     await user.dblClick(book("Book 2"))
     const panel = screen.getByRole("complementary")
     expect(within(panel).getByText("Finished")).toBeVisible()
+    expect(within(panel).getByText("Read for 27 h")).toBeVisible()
     expect(within(panel).getByText("On your Kindle")).toBeVisible()
   })
 
@@ -501,7 +502,15 @@ describe("The Kindle", () => {
   })
 
   it("marks each book that is not as it should be", async () => {
-    await open(withStates())
+    await open(
+      withStates({}, [
+        "missing",
+        "changed",
+        "synced",
+        "onlyOnKindle",
+        "otherEdition",
+      ]),
+    )
     const marks = (name: string): (string | null)[] =>
       within(book(name))
         .queryAllByRole("img")
@@ -511,6 +520,7 @@ describe("The Kindle", () => {
     expect(marks("Book 2")).toEqual(["Changed since the last Sync"])
     expect(marks("Book 3")).toEqual([])
     expect(marks("Book 4")).toEqual(["Only on your Kindle"])
+    expect(marks("Book 5")).toEqual([])
   })
 
   it("gets the selected books from the menu, and only what it lacks", async () => {

@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Book, Details, Shelf } from "@shared/domain"
 
 import { fitCover } from "@/lib/fit-cover"
@@ -131,6 +131,9 @@ describe("The panel", () => {
   })
 
   describe("with a long description", () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
     // jsdom lays nothing out.
     const layOut = (height: number): void => {
       vi.spyOn(
@@ -149,8 +152,24 @@ describe("The panel", () => {
       await press(user, /^Read more$/)
       expect(isCut()).toBe(false)
       expect(field("Description")).not.toHaveFocus()
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView")
       await press(user, /^Show less$/)
       expect(isCut()).toBe(true)
+      expect(scroll.mock.contexts).toEqual([screen.getByText("Description")])
+    })
+
+    it("leaves the keyboard in the panel when it gets short again", async () => {
+      layOut(20)
+      const { user } = await openDetails()
+      layOut(600)
+      await user.type(field("Description"), "!")
+      await press(user, /^Show less$/)
+      layOut(20)
+      await user.keyboard("{Escape}")
+      expect(button("Read more")).toBeNull()
+
+      await user.keyboard("{Escape}")
+      expect(screen.queryByRole("complementary")).toBeNull()
     })
 
     it("shows all of it to who edits it, and does not take it back under the next click", async () => {
@@ -192,6 +211,7 @@ describe("The panel", () => {
 
     expect(panel()).toHaveTextContent(text)
     expect(field("Title")).toHaveAttribute("readonly")
+    expect(field("Description")).toHaveAttribute("readonly")
     expect(button("Change the cover")).toBeNull()
     expect(field("Language")).toHaveValue("English")
     expect(within(panel()).queryByRole("combobox")).toBeNull()

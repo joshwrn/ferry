@@ -42,8 +42,8 @@ export const describeTimes = (
   { secondsRead, lastReadAt }: Reading,
   now = Date.now(),
 ): string | null => {
-  const total = secondsRead && `Read for ${formatTime(secondsRead)}`
   const last = lastReadAt && formatSeen(lastReadAt, now)
-  if (total && last) return `${total}, last ${last}`
-  return total || (last ? `Last read ${last}` : null)
+  if (!secondsRead) return last ? `Last read ${last}` : null
+  const total = `Read for ${formatTime(secondsRead)}`
+  return last ? `${total}, last ${last}` : total
 }
