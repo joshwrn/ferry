@@ -68,6 +68,8 @@ export type KindleStatus = {
   /** Null until the user chooses a folder on the Kindle. */
   folder: string | null
   isConnected: boolean
+  /** Why its folder cannot be read, while it is connected. */
+  problem: string | null
   canEject: boolean
   /** When the app last saw the folder, while the Kindle is away. */
   lastSeenAt: number | null

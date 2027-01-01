@@ -18,11 +18,12 @@ import { Button } from "@/components/ui/button"
 const whyNot = ({
   folder,
   isConnected,
+  problem,
   foundFolder,
 }: KindleStatus): string | null => {
   if (foundFolder) return "Choose “Use it” below to sync with this Kindle"
   if (!folder) return "No Kindle yet"
-  return isConnected ? null : "Connect your Kindle to sync"
+  return isConnected ? problem : "Connect your Kindle to sync"
 }
 
 const labelOf = (waiting: number, isKnown: boolean): string => {
@@ -56,7 +57,9 @@ export const SyncButton = ({
       </Button>
     )
 
-  const isKnown = kindle.isConnected || kindle.lastSeenAt !== null
+  const isKnown =
+    kindle.problem === null &&
+    (kindle.isConnected || kindle.lastSeenAt !== null)
   return (
     <ShortcutTooltip id="sync" reason={reason}>
       <Button

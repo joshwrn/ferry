@@ -7,9 +7,9 @@ import { EpubError, readEpub, type Epub } from "./epub/index.ts"
 import {
   canonical,
   existingPath,
+  folderProblem,
   freePath,
   isFolder,
-  isForbidden,
   makeFolder,
   placeNew,
   removeEmptyFolders,
@@ -86,9 +86,7 @@ export class Library {
       }
     } catch (error) {
       console.error(error)
-      this.problem = isForbidden(error)
-        ? "macOS does not let the app read this folder. You can allow it in System Settings, under Privacy & Security."
-        : "The disk could not read this folder."
+      this.problem = folderProblem(error)
     }
   }
 

@@ -82,6 +82,8 @@ it("does not let the Library be the home folder, above it, or a whole disk", () 
   expect(check("library", "/", alone)).not.toBeNull()
   expect(check("library", "/Volumes/Backup", alone)).not.toBeNull()
   expect(check("kindle", "/Volumes/Kindle", alone)).toBeNull()
+  expect(check("kindle", "/Volumes", alone)).not.toBeNull()
+  expect(check("kindle", "/", alone)).not.toBeNull()
 })
 
 it("writes the home folder as ~", () => {

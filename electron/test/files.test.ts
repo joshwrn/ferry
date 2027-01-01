@@ -118,7 +118,7 @@ describe("replaceFile", () => {
   it("puts the whole new file in place of the old one", async () => {
     writeFileSync(at("source"), "new")
     writeFileSync(at("book.epub"), "an old and longer one")
-    await replaceFile(at("source"), at("book.epub"))
+    await replaceFile(at("source"), at("book.epub"), async () => {})
 
     expect(readFileSync(at("book.epub"), "utf8")).toBe("new")
     expect(readdirSync(folder).toSorted()).toEqual(["book.epub", "source"])
@@ -127,7 +127,9 @@ describe("replaceFile", () => {
   it("leaves the old file whole when the copy fails", async () => {
     writeFileSync(at("book.epub"), "old")
 
-    await expect(replaceFile(at("gone"), at("book.epub"))).rejects.toThrow()
+    await expect(
+      replaceFile(at("gone"), at("book.epub"), async () => {}),
+    ).rejects.toThrow()
     expect(readFileSync(at("book.epub"), "utf8")).toBe("old")
     expect(readdirSync(folder)).toEqual(["book.epub"])
   })

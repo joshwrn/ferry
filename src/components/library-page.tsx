@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from "react"
+import { useEffect, useRef, type ReactElement } from "react"
 import { BookPlusIcon, SearchXIcon } from "lucide-react"
 import type { Activity, Shelf } from "@shared/domain"
 
@@ -75,6 +75,9 @@ export const LibraryPage = ({
   const filter = books.some(({ state }) => state === search.state)
     ? search.state
     : null
+  useEffect(() => {
+    if (search.state && !filter) onSearch({ query, state: null })
+  }, [search.state, filter])
   const filtered = filter
     ? books.filter(({ state }) => state === filter)
     : books

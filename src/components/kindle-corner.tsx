@@ -12,12 +12,14 @@ const inGigabytes = (bytes: number): string =>
 const describe = ({
   folder,
   isConnected,
+  problem,
   freeSpace,
   lastSeenAt,
   foundFolder,
 }: KindleStatus): string => {
   if (foundFolder) return "Kindle found"
   if (!folder) return "No Kindle yet"
+  if (problem) return "Kindle cannot be read"
   if (isConnected)
     return freeSpace === null
       ? "Kindle connected"
@@ -40,7 +42,7 @@ export const KindleCorner = ({
 
   return (
     <span className="flex items-center gap-2">
-      {describe(kindle)}
+      <span title={kindle.problem ?? undefined}>{describe(kindle)}</span>
       {kindle.foundFolder && (
         <Button
           variant="outline"

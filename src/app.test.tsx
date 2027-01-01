@@ -324,6 +324,7 @@ describe("The Kindle", () => {
   const CONNECTED = {
     folder: "/Volumes/Kindle/ebooks",
     isConnected: true,
+    problem: null,
     canEject: true,
     lastSeenAt: 1,
     freeSpace: 12_300_000_000,
@@ -360,6 +361,7 @@ describe("The Kindle", () => {
   it.each([
     [withStates({}, ["synced", "otherEdition"]), /^Up to date/],
     [withStates({ isConnected: false }), /^Sync 2 books/],
+    [withStates({ problem: "No." }, ["unknown"]), /^Sync$/],
     [makeShelf({ books: [makeBook(1, "A")] }), /^Sync$/],
   ])(
     "leaves nothing to press when there is nothing to send",
@@ -408,6 +410,7 @@ describe("The Kindle", () => {
       { isConnected: false, lastSeenAt: Date.now() },
     ],
     ["Kindle connected", { freeSpace: null }],
+    ["Kindle cannot be read", { problem: "No." }],
     ["Kindle found", { folder: null, foundFolder: "/Volumes/Kindle" }],
   ])("is described as: %s", async (text, kindle) => {
     await open(withStates({ canEject: false, ...kindle }))
@@ -430,6 +433,10 @@ describe("The Kindle", () => {
     await user.click(button(/^1 not on Kindle/))
     act(() => changeShelf(withStates({}, ["synced", "synced"])))
     await waitFor(() => expect(titles()).toEqual(["Book 1", "Book 2"]))
+
+    // One that comes in later does not bring the filter back.
+    act(() => changeShelf(withStates({}, ["synced", "synced", "missing"])))
+    await waitFor(() => expect(titles()).toHaveLength(3))
   })
 
   it("marks each book that is not as it should be", async () => {

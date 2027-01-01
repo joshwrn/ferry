@@ -92,6 +92,14 @@ const matchKnown = (
   }
 }
 
+/** Fails when a file is no longer the one that the scan saw. A job can take minutes, and Finder does not
+ * wait for it. */
+export const assertUnchanged = async (file: BookFile): Promise<void> => {
+  const { size, mtimeMs } = await stat(file.path)
+  if (size !== file.size || mtimeMs !== file.modifiedAt)
+    throw new Error(`${path.basename(file.path)} has just changed.`)
+}
+
 /** Every book under a folder. A file that `known` already has keeps its number, and is not read again
  * while its size and time are the same. */
 export const scanBooks = async (
@@ -105,7 +113,8 @@ export const scanBooks = async (
         (entry) => entry.isFile() && entry.name === CALIBRE_DATABASE,
       ),
   )
-  for (const draft of drafts) await rm(draft, { force: true })
+  // One that stays does no harm, and the next scan tries again.
+  for (const draft of drafts) await rm(draft, { force: true }).catch(() => {})
 
   const paths = files.filter((file) => isEpubName(file))
   const findKnown = matchKnown(known, paths)

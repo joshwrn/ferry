@@ -26,6 +26,12 @@ import { watchFolder } from "./watch.ts"
 /** How often a Library that is gone is looked for. No watcher sees a folder that is not there. */
 const RETRY_TIME = 3000
 
+const pairUp = (library: Library | null, kindle: Kindle | null): Pair[] =>
+  pairBooks(
+    library?.files ?? [],
+    kindle && kindle.lastSeenAt !== null ? kindle.files : null,
+  )
+
 /** What the app can do with books. It knows nothing of windows, so `ipc.ts` gives it what the user
  * picked. */
 export class Bookshelf {
@@ -96,8 +102,7 @@ export class Bookshelf {
     this.waitingScan ??= runJob(async () => {
       this.waitingScan = null
       await this.library?.scan()
-      // One bad answer of the Kindle must not hide the Library.
-      await this.kindle?.scan().catch(console.error)
+      await this.kindle?.scan()
       this.foundKindleFolder = this.kindle
         ? null
         : await findKindleFolder(this.volumes)
@@ -133,6 +138,10 @@ export class Bookshelf {
   public async acceptFolder(side: Side): Promise<void> {
     const folder = this.offeredFolders[side]
     if (!folder) throw new Error("Choose a folder first.")
+    // The folder of the other side can be another one by now.
+    const { problem } = this.offerFolder(side, folder)
+    if (problem) throw new Error(problem)
+    this.shouldStopSending = true
     if (side === "library") {
       await mkdir(folder, { recursive: true })
       this.settings.set({ libraryFolder: folder })
@@ -171,12 +180,17 @@ export class Bookshelf {
     return this.runVisibly("Adding books", async (onProgress) => {
       const { library, kindle } = this.bothSides()
       await kindle.scanOrFail()
-      const sources = this.pairUp().flatMap((pair) =>
+      const sources = pairUp(library, kindle).flatMap((pair) =>
         pair.state === "onlyOnKindle" && ids.includes(pair.kindle.id)
           ? [pair.kindle.path]
           : [],
       )
-      return library.add(sources, onProgress)
+      try {
+        return await library.add(sources, onProgress)
+      } finally {
+        // A Kindle that went away is the reason, whatever else went wrong.
+        await kindle.scanOrFail()
+      }
     })
   }
 
@@ -240,14 +254,6 @@ export class Bookshelf {
     return [...(this.library?.files ?? []), ...(this.kindle?.files ?? [])]
   }
 
-  private pairUp(): Pair[] {
-    const isKnown = this.kindle !== null && this.kindle.lastSeenAt !== null
-    return pairBooks(
-      this.library?.files ?? [],
-      isKnown ? (this.kindle?.files ?? []) : null,
-    )
-  }
-
   private bothSides(): { library: Library; kindle: Kindle } {
     const { library, kindle } = this
     if (!library || !kindle)
@@ -265,7 +271,7 @@ export class Bookshelf {
         await library.scanOrFail()
         await kindle.scanOrFail()
 
-        const deliveries = this.pairUp()
+        const deliveries = pairUp(library, kindle)
           .filter(isWanted)
           .flatMap(({ library: book, kindle: replaces }): Delivery[] =>
             book ? [{ book, replaces }] : [],
@@ -317,7 +323,7 @@ export class Bookshelf {
 
   private async keepKindleCovers(): Promise<void> {
     if (!this.kindle?.isConnected) return
-    for (const { state, kindle } of this.pairUp()) {
+    for (const { state, kindle } of pairUp(this.library, this.kindle)) {
       if (state !== "onlyOnKindle" || !kindle?.epub?.hasCover) continue
       // The page draws a plain cover for one that cannot be made.
       await this.keepCover(kindle.epub.contentsKey).catch(() => {})
@@ -344,7 +350,7 @@ export class Bookshelf {
 
   private buildShelf(): Shelf {
     return buildShelf(
-      this.pairUp(),
+      pairUp(this.library, this.kindle),
       {
         libraryFolder:
           this.library && displayPath(this.library.folder, this.home),
@@ -362,15 +368,17 @@ export class Bookshelf {
       return {
         folder: null,
         isConnected: false,
+        problem: null,
         canEject: false,
         lastSeenAt: null,
         freeSpace: null,
         foundFolder,
       }
-    const { isConnected, volume, lastSeenAt, freeSpace } = kindle
+    const { isConnected, problem, volume, lastSeenAt, freeSpace } = kindle
     return {
       folder: displayPath(kindle.folder, this.home),
       isConnected,
+      problem: isConnected ? problem : null,
       canEject: isConnected && volume !== null,
       lastSeenAt: isConnected ? null : lastSeenAt,
       freeSpace: isConnected ? freeSpace : null,

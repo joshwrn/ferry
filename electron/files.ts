@@ -75,8 +75,14 @@ export const isFolder = async (folder: string): Promise<boolean> => {
 }
 
 /** macOS asks the user before an app may read a folder such as Documents, and the user can say no. */
-export const isForbidden = (error: unknown): boolean =>
+const isForbidden = (error: unknown): boolean =>
   hasCode(error, "EPERM", "EACCES")
+
+/** Why a folder that is there cannot be read, in words for the user. */
+export const folderProblem = (error: unknown): string =>
+  isForbidden(error)
+    ? "macOS does not let the app read this folder. You can allow it in System Settings, under Privacy & Security."
+    : "The disk could not read this folder."
 
 /** Asks the disk, because only the disk knows which names are the same to it. */
 const isTaken = async (place: string): Promise<boolean> => {
@@ -165,8 +171,14 @@ const writeDraft = async (
   }
 }
 
-const moveDraft = async (draft: string, destination: string): Promise<void> => {
+/** Puts a draft in its place. `check` runs at the last moment, and throws to leave everything as it is. */
+const moveDraft = async (
+  draft: string,
+  destination: string,
+  check: () => Promise<void>,
+): Promise<void> => {
   try {
+    await check()
     await rename(draft, destination)
   } catch (error) {
     await rm(draft, { force: true }).catch(() => {})
@@ -178,23 +190,20 @@ const moveDraft = async (draft: string, destination: string): Promise<void> => {
 export const placeNew = async (
   source: string,
   destination: string,
-): Promise<void> => {
-  const draft = await writeDraft(source, destination)
+): Promise<void> =>
+  moveDraft(await writeDraft(source, destination), destination, async () => {
+    if (await isTaken(destination))
+      throw new Error(`${path.basename(destination)} is already there.`)
+  })
 
-  // `rename` overwrites, so this looks at the last moment.
-  if (await isTaken(destination)) {
-    await rm(draft, { force: true })
-    throw new Error(`${path.basename(destination)} is already there.`)
-  }
-  await moveDraft(draft, destination)
-}
-
-/** Copies a file over another one. This is the only function that overwrites a book. */
+/** Copies a file over another one. This is the only function that overwrites a book. `check` throws when
+ * one of the two is no longer what the caller took it for. */
 export const replaceFile = async (
   source: string,
   destination: string,
+  check: () => Promise<void>,
 ): Promise<void> =>
-  moveDraft(await writeDraft(source, destination), destination)
+  moveDraft(await writeDraft(source, destination), destination, check)
 
 export type FoundFiles = {
   files: string[]

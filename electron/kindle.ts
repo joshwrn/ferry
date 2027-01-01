@@ -3,8 +3,19 @@ import { readdir, readFile, stat, statfs } from "node:fs/promises"
 import path from "node:path"
 
 import type { SendResult } from "../shared/domain.ts"
-import { nextId, scanBooks, type BookFile } from "./book-files.ts"
-import { freePath, isFolder, placeNew, replaceFile } from "./files.ts"
+import {
+  assertUnchanged,
+  nextId,
+  scanBooks,
+  type BookFile,
+} from "./book-files.ts"
+import {
+  folderProblem,
+  freePath,
+  isFolder,
+  placeNew,
+  replaceFile,
+} from "./files.ts"
 import { placeOf } from "./library.ts"
 
 /** Where macOS mounts other disks. */
@@ -22,20 +33,31 @@ export const volumeOf = (folder: string): string | null => {
   return `/${top}` === VOLUMES && name ? path.join(VOLUMES, name) : null
 }
 
-/** The folder that KOReader opens on, on a Kindle that is connected. */
+/** The folder that KOReader opens on, or null when this disk has none. */
+const koreaderFolder = async (volume: string): Promise<string | null> => {
+  try {
+    const settings = await readFile(
+      path.join(volume, "koreader/settings.reader.lua"),
+      "utf8",
+    )
+    const home = /\["home_dir"\] = "([^"]*)"/.exec(settings)?.[1] ?? KINDLE_ROOT
+    const inside = path.relative(KINDLE_ROOT, home)
+    // Any disk can be plugged in, and it must not point the app at a folder of the Mac.
+    if (inside.split(path.sep)[0] === "..") return null
+    const folder = path.join(volume, inside)
+    return (await isFolder(folder)) ? folder : null
+  } catch {
+    return null
+  }
+}
+
+/** The folder of a Kindle that is connected. */
 export const findKindleFolder = async (
   volumes: string = VOLUMES,
 ): Promise<string | null> => {
   for (const name of await readdir(volumes).catch(() => [])) {
-    const volume = path.join(volumes, name)
-    const settings = await readFile(
-      path.join(volume, "koreader/settings.reader.lua"),
-      "utf8",
-    ).catch(() => null)
-    if (settings === null) continue
-    const home = /\["home_dir"\] = "([^"]*)"/.exec(settings)?.[1] ?? KINDLE_ROOT
-    const folder = path.join(volume, path.relative(KINDLE_ROOT, home))
-    if (await isFolder(folder)) return folder
+    const folder = await koreaderFolder(path.join(volumes, name))
+    if (folder) return folder
   }
   return null
 }
@@ -52,15 +74,16 @@ export type Delivery = { book: BookFile; replaces: BookFile | null }
 
 const inMegabytes = (bytes: number): string => `${Math.ceil(bytes / 1e6)} MB`
 
-/** A book that is replaced gives its room back only after the new one is written. So there must be room
- * for the largest book on top of what they all add. */
+/** The most room that the books take at one moment. A book that is replaced gives its room back only
+ * after the new one is written. */
 export const spaceNeeded = (deliveries: Delivery[]): number => {
-  const sizes = deliveries.map(({ book }) => book.size)
-  const growth = deliveries.reduce(
-    (sum, { book, replaces }) => sum + book.size - (replaces?.size ?? 0),
-    0,
-  )
-  return deliveries.length > 0 ? Math.max(0, growth) + Math.max(...sizes) : 0
+  let taken = 0
+  let most = 0
+  for (const { book, replaces } of deliveries) {
+    most = Math.max(most, taken + book.size)
+    taken += book.size - (replaces?.size ?? 0)
+  }
+  return most
 }
 
 /** The books on the Kindle. Each of these is a part of a job (`jobs.ts`). */
@@ -69,6 +92,8 @@ export class Kindle {
   public readonly volume: string | null
   public files: BookFile[] = []
   public isConnected = false
+  /** Why the folder cannot be read, while the Kindle is connected. */
+  public problem: string | null = null
   /** Null when this folder was never seen. */
   public lastSeenAt: number | null = null
   public freeSpace: number | null = null
@@ -92,12 +117,15 @@ export class Kindle {
       this.isConnected = await this.isHere()
       if (!this.isConnected) return
       this.files = files
+      this.problem = null
       this.freeSpace = bavail * bsize
       this.lastSeenAt = Date.now()
       this.remember()
     } catch (error) {
       this.isConnected = await this.isHere()
-      if (this.isConnected) throw error
+      if (!this.isConnected) return
+      console.error(error)
+      this.problem = folderProblem(error)
     }
   }
 
@@ -105,6 +133,8 @@ export class Kindle {
   public async scanOrFail(): Promise<void> {
     await this.scan()
     if (!this.isConnected) throw new Error("The Kindle is not connected.")
+    if (this.problem)
+      throw new Error(`The Kindle cannot be used. ${this.problem}`)
   }
 
   /** Sends books one after another. One that fails does not stop the rest. */
@@ -154,7 +184,10 @@ export class Kindle {
     const destination =
       replaces?.path ?? (await freePath(this.folder, name, ".epub"))
     await (replaces
-      ? replaceFile(book.path, destination)
+      ? replaceFile(book.path, destination, async () => {
+          await assertUnchanged(book)
+          await assertUnchanged(replaces)
+        })
       : placeNew(book.path, destination))
 
     const delivered: BookFile = {
@@ -182,9 +215,13 @@ export class Kindle {
       seenAt: this.lastSeenAt ?? 0,
       files: this.files,
     }
-    const draft = `${this.memoryFile}.part`
-    writeFileSync(draft, JSON.stringify(memory))
-    renameSync(draft, this.memoryFile)
+    try {
+      const draft = `${this.memoryFile}.part`
+      writeFileSync(draft, JSON.stringify(memory))
+      renameSync(draft, this.memoryFile)
+    } catch (error) {
+      console.error(error)
+    }
   }
 
   private recall(): void {

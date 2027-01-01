@@ -34,6 +34,7 @@ export const makeShelf = (shelf: Partial<Shelf> = {}): Shelf => ({
   kindle: {
     folder: null,
     isConnected: false,
+    problem: null,
     canEject: false,
     lastSeenAt: null,
     freeSpace: null,

@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -229,6 +230,46 @@ describe("Sync", () => {
     expect(readdirSync(at(KINDLE))).toEqual([])
   })
 
+  it.each([
+    ["the Library", "Books/B.epub"],
+    ["the Kindle", `${KINDLE}/B.epub`],
+  ])(
+    "leaves a book alone when it became another one in %s meanwhile",
+    async (_where, place) => {
+      for (const title of ["A", "B"]) {
+        await put(`Books/${title}.epub`, title, { tag: "new" })
+        await put(`${KINDLE}/${title}.epub`, title)
+      }
+      const other = await put("other.epub", "Another book")
+      const shelf = openShelf({
+        onActivity: (activity) =>
+          activity?.done === 0 && renameSync(other, at(place)),
+      })
+      await shelf.getShelf()
+      const before = readFileSync(at(KINDLE, "B.epub"))
+      const expected = place.startsWith("Books") ? before : readFileSync(other)
+      vi.spyOn(console, "error").mockImplementationOnce(() => {})
+
+      expect(await shelf.sync()).toMatchObject({ sent: 1, failed: ["B"] })
+      expect(readFileSync(at(KINDLE, "B.epub")).equals(expected)).toBe(true)
+    },
+  )
+
+  it("does not go on in the old folder when the user takes another one", async () => {
+    for (const title of ["A", "B", "C"]) await put(`Books/${title}.epub`, title)
+    mkdirSync(at("Other"))
+    const shelf: Bookshelf = openShelf({
+      onActivity: (activity) => {
+        if (activity?.done !== 0) return
+        shelf.offerFolder("kindle", at("Other"))
+        void shelf.acceptFolder("kindle")
+      },
+    })
+
+    expect((await shelf.sync()).sent).toBe(1)
+    expect(await states(shelf)).toMatchObject({ A: "missing" })
+  })
+
   it("keeps what was sent when the Kindle goes away", async () => {
     for (const title of ["A", "B", "C"]) await put(`Books/${title}.epub`, title)
     const shelf = openShelf({
@@ -296,6 +337,25 @@ describe("The Kindle while it is away", () => {
     expect(kindle.files).toHaveLength(2)
     expect(readFileSync(at("data", "kindle.json"), "utf8")).toBe(memory)
   })
+})
+
+it("says that the folder of the Kindle cannot be read", async () => {
+  await put("Books/A.epub", "A")
+  chmodSync(at(KINDLE), 0o000)
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  const shelf = openShelf()
+
+  expect((await shelf.getShelf()).kindle).toMatchObject({
+    isConnected: true,
+    problem: expect.stringMatching(/Privacy/),
+  })
+  expect(await states(shelf)).toEqual({ A: "unknown" })
+  await expect(shelf.sync()).rejects.toThrow(/cannot be used/)
+
+  chmodSync(at(KINDLE), 0o755)
+  await shelf.scan()
+  expect((await shelf.getShelf()).kindle.problem).toBeNull()
+  vi.restoreAllMocks()
 })
 
 it("shows a bad file on the Kindle beside the good ones", async () => {
@@ -371,10 +431,15 @@ describe("The room that books need", () => {
 
   it.each<[string, Delivery[], number]>([
     ["nothing", [], 0],
-    ["new books", [delivery(5, null), delivery(3, null)], 13],
-    ["a book that grows", [delivery(5, 3)], 7],
+    ["new books", [delivery(5, null), delivery(3, null)], 8],
+    ["a book that grows", [delivery(5, 3)], 5],
     ["a book that shrinks", [delivery(5, 9)], 5],
-  ])("counts %s, and the largest once more", (_what, deliveries, needed) => {
+    [
+      "one that grows before one that shrinks",
+      [delivery(18, 3), delivery(10, 20)],
+      25,
+    ],
+  ])("counts %s", (_what, deliveries, needed) => {
     expect(spaceNeeded(deliveries)).toBe(needed)
   })
 })
@@ -414,6 +479,16 @@ describe("Finding the folder of a Kindle", () => {
     expect(await findKindleFolder(at("Volumes"))).toBeNull()
     write('["home_dir"] = "/mnt/us/gone"')
     expect(await findKindleFolder(at("Volumes"))).toBeNull()
+    write('["home_dir"] = "/mnt/us/koreader/settings.reader.lua/books"')
+    expect(await findKindleFolder(at("Volumes"))).toBeNull()
     expect(await findKindleFolder(at("nowhere"))).toBeNull()
   })
+
+  it.each(["/mnt/us/../../../Books", "/mnt", "/"])(
+    "does not follow a Kindle out of its own disk, to %s",
+    async (home) => {
+      write(`["home_dir"] = "${home}"`)
+      expect(await findKindleFolder(at("Volumes"))).toBeNull()
+    },
+  )
 })
