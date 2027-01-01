@@ -92,7 +92,7 @@ export const DetailsPanel = ({
         editor.close()
       }}
       style={{ width: cssWidth }}
-      className="relative flex shrink-0 animate-in flex-col border-l border-border/60 duration-200 fade-in slide-in-from-right-4"
+      className="relative flex shrink-0 animate-in flex-col border-l border-border/60 animation-duration-200 fade-in slide-in-from-right-4"
     >
       <ResizeHandle width={width} onResize={resize} onReset={reset} />
       {renderContent()}
