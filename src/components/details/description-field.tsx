@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -9,7 +8,6 @@ import {
 import type { Control } from "react-hook-form"
 
 import type { DetailsValues } from "@/lib/details-values"
-import { useLiveRef } from "@/lib/use-live-ref"
 import { cn } from "@/lib/utils"
 import {
   FormControl,
@@ -39,23 +37,23 @@ const QuietTextarea = ({
   const [isWhole, setIsWhole] = useState(false)
   const isCut = isLong && !isWhole
 
-  const measure = useLiveRef((): void => {
+  useLayoutEffect(() => {
     const field = element.current
     if (!field) return
-    // `scrollHeight` includes what `maxHeight` hides, so a cut text is measured whole.
-    const isNowLong = field.scrollHeight > MAX_UNCUT_HEIGHT
-    setIsLong(isNowLong)
-    // The button goes, and would take the keyboard along.
-    if (!isNowLong && document.activeElement === toggle.current)
-      field.form?.focus()
-  })
-  useLayoutEffect(() => measure.current(), [props.value, measure])
-  useEffect(() => {
+    const measure = (): void => {
+      // `scrollHeight` includes what `maxHeight` hides, so a cut text is measured whole.
+      const isNowLong = field.scrollHeight > MAX_UNCUT_HEIGHT
+      setIsLong(isNowLong)
+      // The button goes, and would take the keyboard along.
+      if (!isNowLong && document.activeElement === toggle.current)
+        field.form?.focus()
+    }
+    measure()
     // The user can make the panel wider, and the text then wraps anew.
-    const observer = new ResizeObserver(() => measure.current())
-    if (element.current) observer.observe(element.current)
+    const observer = new ResizeObserver(measure)
+    observer.observe(field)
     return () => observer.disconnect()
-  }, [measure])
+  }, [props.value])
 
   const showLess = (): void => {
     element.current?.labels[0]?.scrollIntoView({ block: "nearest" })
