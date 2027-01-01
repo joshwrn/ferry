@@ -127,7 +127,7 @@ describe("Looking up a book", () => {
     const main = await open()
     main.api.lookUp.mockReturnValueOnce(new Promise(() => {}))
     await startFromMenu(main, /^Look up details/)
-    expect(await screen.findByText(/^Searching/)).toBeVisible()
+    expect(await screen.findByText(/^Searching for details/)).toBeVisible()
     await main.user.click(
       within(dialog()).getByRole("button", { name: "Cancel" }),
     )
@@ -263,21 +263,33 @@ describe("Choosing a cover", () => {
     )
   })
 
-  it("waits with the details until the covers are there, and counts what is taken", async () => {
+  it("shows the details while it still searches for covers, and counts what is taken", async () => {
     const main = await openCovers()
     const covers = Promise.withResolvers<FoundCover[]>()
     main.api.findCovers.mockReturnValue(covers.promise)
     await startFromMenu(main, /^Look up details/)
-    await waitFor(() => expect(main.api.findCovers).toHaveBeenCalled())
-    await act(async () => {})
-    expect(screen.queryByText("Emma (Annotated)")).toBeNull()
-    await act(async () => covers.resolve(COVERS))
     await screen.findByText("Emma (Annotated)")
+    expect(within(dialog()).queryByRole("radio")).toBeNull()
+    await act(async () => covers.resolve(COVERS))
+    await within(dialog()).findByRole("radio", { name: /^Cover 1,/ })
     const button = (): HTMLElement =>
       within(dialog()).getByRole("button", { name: /^Use/ })
     expect(button()).toHaveTextContent(/^Use 4 details$/)
     await main.user.click(choice(/^Cover 1,/))
     expect(button()).toHaveTextContent(/^Use cover and 4 details$/)
+  })
+
+  it("shows the large picture of the chosen one", async () => {
+    const main = await openCovers()
+    await startFromMenu(main, /^Look up details/)
+    await main.user.click(
+      await within(dialog()).findByRole("radio", { name: /^Cover 3,/ }),
+    )
+
+    await waitFor(() =>
+      expect(main.api.downloadPicture).toHaveBeenCalledWith(cover(3).address),
+    )
+    expect(main.api.downloadPicture).not.toHaveBeenCalledWith(cover(2).address)
   })
 
   it("keeps the cover of the book until another is chosen", async () => {
@@ -308,7 +320,7 @@ describe("Choosing a cover", () => {
     expect(main.api.downloadPicture).toHaveBeenLastCalledWith(cover(3).address)
   })
 
-  it("shows two rows, and all of them when asked", async () => {
+  it("shows three rows, and all of them when asked", async () => {
     const main = await openCovers()
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
