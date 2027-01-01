@@ -19,7 +19,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-const USE_TEXTS = ["Use details", "Use 1 detail"]
+const textForUse = (details: number, hasCover: boolean): string => {
+  const some = details === 1 ? "1 detail" : `${details} details`
+  if (!hasCover) return details === 0 ? "Use details" : `Use ${some}`
+  return details === 0 ? "Use cover" : `Use cover and ${some}`
+}
 
 const COLUMNS = "grid grid-cols-[7rem_1fr_1fr] gap-x-4"
 
@@ -108,7 +112,10 @@ const LookUpContent = ({
     pickedCover === undefined || (pickedCover && !covers.includes(pickedCover))
       ? firstCover
       : pickedCover
-  const takenCount = taken.length + (chosenCover ? 1 : 0)
+  const useText =
+    findings.length === 0
+      ? "Use cover"
+      : textForUse(taken.length, chosenCover !== null)
   const hasChoices = findings.length > 0 || covers.length > 0
 
   const failed = [foundDetails, foundCovers].filter(
@@ -129,7 +136,7 @@ const LookUpContent = ({
         />
       )
     // One spinner is enough.
-    if (isFetching || !book.coverType) return null
+    if (isFetching || foundCovers.isLoading || !book.coverType) return null
     if (foundCovers.error && !foundCovers.isFetching)
       return (
         <p role="alert" className="pb-4 text-destructive select-text">
@@ -144,7 +151,8 @@ const LookUpContent = ({
   }
 
   const renderDetails = (): ReactNode => {
-    if (isFetching) return <Searching />
+    // The covers are above the details, and would push them away from under the pointer.
+    if (isFetching || foundCovers.isLoading) return <Searching />
     if (error)
       return (
         <p role="alert" className="text-destructive select-text">
@@ -218,7 +226,7 @@ const LookUpContent = ({
         )}
         {hasChoices && (
           <Button
-            disabled={takenCount === 0}
+            disabled={taken.length === 0 && !chosenCover}
             onClick={() => {
               onTake(
                 Object.assign({}, ...taken.map(({ values }) => values)),
@@ -227,9 +235,7 @@ const LookUpContent = ({
               onClose()
             }}
           >
-            {chosenCover && takenCount === 1
-              ? "Use cover"
-              : (USE_TEXTS[takenCount] ?? `Use ${takenCount} details`)}
+            {useText}
           </Button>
         )}
       </DialogFooter>

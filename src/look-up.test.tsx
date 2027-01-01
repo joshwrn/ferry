@@ -263,6 +263,23 @@ describe("Choosing a cover", () => {
     )
   })
 
+  it("waits with the details until the covers are there, and counts what is taken", async () => {
+    const main = await openCovers()
+    const covers = Promise.withResolvers<FoundCover[]>()
+    main.api.findCovers.mockReturnValue(covers.promise)
+    await startFromMenu(main, /^Look up details/)
+    await waitFor(() => expect(main.api.findCovers).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.queryByText("Emma (Annotated)")).toBeNull()
+    await act(async () => covers.resolve(COVERS))
+    await screen.findByText("Emma (Annotated)")
+    const button = (): HTMLElement =>
+      within(dialog()).getByRole("button", { name: /^Use/ })
+    expect(button()).toHaveTextContent(/^Use 4 details$/)
+    await main.user.click(choice(/^Cover 1,/))
+    expect(button()).toHaveTextContent(/^Use cover and 4 details$/)
+  })
+
   it("keeps the cover of the book until another is chosen", async () => {
     const main = await openCovers()
     await startFromMenu(main, /^Look up details/)

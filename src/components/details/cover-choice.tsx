@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 
 /** Two rows, with the cover that the book has now. */
 const FIRST_SHOWN = 11
+/** A button that shows one more row is not worth its place. */
+const MAX_UNCUT = FIRST_SHOWN + 6
 
 const Tile = ({
   label,
@@ -31,7 +33,7 @@ const Tile = ({
     />
     <span
       className={cn(
-        "block rounded-md outline-offset-2 peer-checked:outline-2 peer-checked:outline-primary peer-focus-visible:ring-4 peer-focus-visible:ring-ring/50",
+        "block rounded-md outline-offset-2 peer-checked:outline-2 peer-checked:outline-primary peer-focus-visible:ring-7 peer-focus-visible:ring-ring/50",
         !isChosen && "hover:opacity-80",
       )}
     >
@@ -88,7 +90,10 @@ export const CoverChoice = ({
   onBroken: (option: CoverOption) => void
 }): ReactElement => {
   const [isShowingAll, setShowingAll] = useState(false)
-  const shown = isShowingAll ? options : options.slice(0, FIRST_SHOWN)
+  const shown =
+    isShowingAll || options.length <= MAX_UNCUT
+      ? options
+      : options.slice(0, FIRST_SHOWN)
   return (
     <fieldset className="flex flex-col gap-3 pb-4">
       <legend className="mb-2 text-xs text-muted-foreground">Cover</legend>
@@ -99,7 +104,8 @@ export const CoverChoice = ({
           onChoose={() => onChoose(null)}
         >
           <span className="relative block">
-            <BookCover book={book} />
+            {/* Small has no text, which the label would cover. */}
+            <BookCover book={book} isSmall className="rounded-md" />
             <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">
               Now
             </span>
