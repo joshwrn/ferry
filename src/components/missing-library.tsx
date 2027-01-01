@@ -1,7 +1,7 @@
 import type { ReactElement } from "react"
 import { FolderXIcon } from "lucide-react"
 
-import { useChangeLibraryFolder } from "@/lib/library-folder"
+import { useChangeFolder } from "@/lib/change-folder"
 import { BlankPage } from "@/components/blank-page"
 import { Button } from "@/components/ui/button"
 
@@ -14,7 +14,7 @@ export const MissingLibrary = ({
   folder: string
   problem: string
 }): ReactElement => {
-  const change = useChangeLibraryFolder()
+  const change = useChangeFolder("library")
 
   return (
     <BlankPage

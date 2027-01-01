@@ -1,9 +1,8 @@
 import path from "node:path"
 
-import type { Book, Details, Shelf } from "../shared/domain.ts"
+import type { Book, Details, KindleStatus, Shelf } from "../shared/domain.ts"
 import type { BookFile } from "./book-files.ts"
-import { displayPath } from "./folders.ts"
-import type { Library } from "./library.ts"
+import type { Pair } from "./pairs.ts"
 
 const NO_DETAILS: Details = {
   title: null,
@@ -17,10 +16,14 @@ const NO_DETAILS: Details = {
   isbn: null,
 }
 
-const toBook = ({ id, path: file, addedAt, epub, problem }: BookFile): Book => {
+const toBook = (
+  state: Pair["state"],
+  { id, path: file, addedAt, epub, problem }: BookFile,
+): Book => {
   const details = epub?.details ?? NO_DETAILS
   return {
     id,
+    state,
     name: details.title ?? path.parse(file).name,
     details,
     coverKey: epub?.hasCover ? epub.contentsKey : null,
@@ -30,9 +33,14 @@ const toBook = ({ id, path: file, addedAt, epub, problem }: BookFile): Book => {
   }
 }
 
-/** What the window shows. */
-export const buildShelf = (library: Library | null, home: string): Shelf => ({
-  libraryFolder: library && displayPath(library.folder, home),
-  libraryProblem: library?.problem ?? null,
-  books: library?.files.map(toBook) ?? [],
+/** What the window shows. A book that is in both places has the number and the details of the one on the
+ * Mac. */
+export const buildShelf = (
+  pairs: Pair[],
+  library: Pick<Shelf, "libraryFolder" | "libraryProblem">,
+  kindle: KindleStatus,
+): Shelf => ({
+  ...library,
+  kindle,
+  books: pairs.map((pair) => toBook(pair.state, pair.library ?? pair.kindle)),
 })

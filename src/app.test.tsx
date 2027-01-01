@@ -9,7 +9,9 @@ import {
 } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it } from "vitest"
+import type { BookState, KindleStatus, Shelf } from "@shared/domain"
 
+import { formatSeen } from "@/lib/format-seen"
 import { App } from "@/app"
 import { Toaster } from "@/components/ui/toast"
 import { installFakeApi, makeBook, makeShelf } from "@/test/fake-api"
@@ -77,7 +79,7 @@ describe("The first launch", () => {
 
     await user.click(screen.getByRole("button", { name: "Create Library" }))
 
-    expect(api.acceptLibraryFolder).toHaveBeenCalledOnce()
+    expect(api.acceptFolder).toHaveBeenCalledOnce()
     expect(api.addFromCalibre).toHaveBeenCalledOnce()
   })
 
@@ -91,7 +93,7 @@ describe("The first launch", () => {
 
   it("does not take a folder with a problem", async () => {
     const { api, user } = await open(noLibrary)
-    api.chooseLibraryFolder.mockResolvedValue({
+    api.chooseFolder.mockResolvedValue({
       path: "~/Calibre Library",
       problem: "This is calibre's own library.",
     })
@@ -148,7 +150,12 @@ describe("The books", () => {
   it("show what main is busy with", async () => {
     const { tellActivity } = await open(makeShelf())
     await act(async () =>
-      tellActivity({ label: "Adding books", done: 11, total: 94 }),
+      tellActivity({
+        label: "Adding books",
+        done: 11,
+        total: 94,
+        canStop: false,
+      }),
     )
 
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -294,12 +301,219 @@ it("says where the Library was when its folder is gone", async () => {
   expect(screen.getByText("~/Books")).toBeVisible()
 })
 
-it("says which folder cannot be the Library, in Settings", async () => {
-  const { api, user } = await open()
-  api.chooseLibraryFolder.mockResolvedValue({ path: "/", problem: "No." })
-  await user.keyboard("{Meta>},{/Meta}")
-  await user.click(screen.getByRole("button", { name: "Choose…" }))
+it.each([
+  ["Library", "library"],
+  ["Kindle", "kindle"],
+] as const)(
+  "says which folder cannot be the %s, in Settings",
+  async (name, side) => {
+    const { api, user } = await open()
+    api.chooseFolder.mockResolvedValue({ path: "/", problem: "No." })
+    await user.keyboard("{Meta>},{/Meta}")
+    await user.click(
+      screen.getByRole("button", { name: `Choose the ${name} folder` }),
+    )
 
-  expect(screen.getByRole("alert")).toHaveTextContent("No.")
-  expect(api.acceptLibraryFolder).not.toHaveBeenCalled()
+    expect(screen.getByRole("alert")).toHaveTextContent("No.")
+    expect(api.chooseFolder).toHaveBeenCalledWith(side)
+    expect(api.acceptFolder).not.toHaveBeenCalled()
+  },
+)
+
+describe("The Kindle", () => {
+  const CONNECTED = {
+    folder: "/Volumes/Kindle/ebooks",
+    isConnected: true,
+    problem: null,
+    canEject: true,
+    lastSeenAt: 1,
+    freeSpace: 12_300_000_000,
+    foundFolder: null,
+  }
+  const withStates = (
+    kindle: Partial<KindleStatus> = {},
+    states: BookState[] = ["missing", "changed", "synced", "onlyOnKindle"],
+  ): Shelf =>
+    makeShelf({
+      kindle: { ...CONNECTED, ...kindle },
+      books: states.map((state, index) => ({
+        ...makeBook(index + 1, `Book ${index + 1}`),
+        state,
+      })),
+    })
+  const button = (name: RegExp): HTMLElement =>
+    screen.getByRole("button", { name })
+  const openMenu = async (name: string): Promise<void> => {
+    fireEvent.contextMenu(book(name))
+    await screen.findByRole("menu")
+  }
+  const item = (name: RegExp): HTMLElement | null =>
+    screen.queryByRole("menuitem", { name })
+
+  it("gets every book that it does not have, whatever is selected", async () => {
+    const { api, user } = await open(withStates())
+    await user.click(book("Book 3"))
+    await user.click(button(/^Sync 2 books/))
+
+    expect(api.sync).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    [withStates({}, ["synced", "otherEdition"]), /^Up to date/],
+    [withStates({ isConnected: false }), /^Sync 2 books/],
+    [withStates({ problem: "No." }, ["unknown"]), /^Sync$/],
+    [makeShelf({ books: [makeBook(1, "A")] }), /^Sync$/],
+  ])(
+    "leaves nothing to press when there is nothing to send",
+    async (shelf, name) => {
+      const { api, user } = await open(shelf)
+      expect(button(name)).toHaveAttribute("aria-disabled", "true")
+      await user.keyboard("{Meta>}{Shift>}S{/Shift}{/Meta}")
+
+      expect(api.sync).not.toHaveBeenCalled()
+    },
+  )
+
+  it("can be told to stop, and says when it went away", async () => {
+    const { api, user, tellActivity } = await open(withStates())
+    act(() =>
+      tellActivity({ label: "Sending", done: 1, total: 5, canStop: true }),
+    )
+    await user.click(button(/^Stop/))
+    expect(api.stopSending).toHaveBeenCalledOnce()
+
+    act(() => tellActivity(null))
+    api.sync.mockResolvedValue({ sent: 1, failed: [], isCutOff: true })
+    await user.click(button(/^Sync/))
+    expect(await screen.findByText("The Kindle went away")).toBeInTheDocument()
+  })
+
+  it("says which books did not arrive", async () => {
+    const { api, user } = await open(withStates())
+    const failed = ["Dune", "Emma", "Persuasion", "Middlemarch"]
+    api.sync.mockResolvedValue({ sent: 1, failed, isCutOff: false })
+    await user.click(button(/^Sync/))
+
+    expect(
+      await screen.findByText("4 books could not be sent"),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("“Dune”, “Emma”, “Persuasion” and 1 more"),
+    ).toBeInTheDocument()
+  })
+
+  it.each<[string, Partial<KindleStatus>]>([
+    ["No Kindle yet", { folder: null, isConnected: false }],
+    ["Kindle not connected", { isConnected: false, lastSeenAt: null }],
+    [
+      `Kindle last seen ${formatSeen(Date.now())}`,
+      { isConnected: false, lastSeenAt: Date.now() },
+    ],
+    ["Kindle connected", { freeSpace: null }],
+    ["Kindle cannot be read", { problem: "No." }],
+    ["Kindle found", { folder: null, foundFolder: "/Volumes/Kindle" }],
+  ])("is described as: %s", async (text, kindle) => {
+    await open(withStates({ canEject: false, ...kindle }))
+
+    expect(screen.getByRole("status")).toHaveTextContent(text)
+  })
+
+  it("can be told to stop from the first moment, with the same button", async () => {
+    const { api, user, tellActivity } = await open(withStates())
+    api.sync.mockReturnValue(new Promise(() => {}))
+    const sync = button(/^Sync/)
+    await user.dblClick(sync)
+    expect(sync).toHaveTextContent("Stop")
+    expect(api.sync).toHaveBeenCalledOnce()
+    expect(api.stopSending).not.toHaveBeenCalled()
+
+    act(() =>
+      tellActivity({ label: "Syncing", done: 0, total: 2, canStop: true }),
+    )
+    await user.keyboard("{Enter}")
+    expect(api.stopSending).toHaveBeenCalledOnce()
+    expect(sync).toHaveTextContent("Stopping…")
+    expect(sync).toHaveFocus()
+  })
+
+  it("has counts that show their books alone, and again all of them", async () => {
+    const { user, changeShelf } = await open(withStates())
+    expect(screen.getByText("4 books")).toBeVisible()
+
+    await user.click(button(/^1 not on Kindle/))
+    expect(titles()).toEqual(["Book 1"])
+    await user.click(button(/^1 only on Kindle/))
+    expect(titles()).toEqual(["Book 4"])
+    await user.click(button(/^1 only on Kindle/))
+    expect(titles()).toHaveLength(4)
+
+    // The last book of a filter arrives on the Kindle.
+    await user.click(button(/^1 not on Kindle/))
+    act(() => changeShelf(withStates({}, ["synced", "synced"])))
+    await waitFor(() => expect(titles()).toEqual(["Book 1", "Book 2"]))
+
+    // A book that comes in later does not turn the filter on again.
+    act(() => changeShelf(withStates({}, ["synced", "synced", "missing"])))
+    await waitFor(() => expect(titles()).toHaveLength(3))
+  })
+
+  it("marks each book that is not as it should be", async () => {
+    await open(withStates())
+    const marks = (name: string): (string | null)[] =>
+      within(book(name))
+        .queryAllByRole("img")
+        .map((mark) => mark.getAttribute("aria-label"))
+
+    expect(marks("Book 1")).toEqual(["Not on your Kindle"])
+    expect(marks("Book 2")).toEqual(["Changed since the last Sync"])
+    expect(marks("Book 3")).toEqual([])
+    expect(marks("Book 4")).toEqual(["Only on your Kindle"])
+  })
+
+  it("gets the selected books from the menu, and only what it lacks", async () => {
+    const { api, user } = await open(withStates())
+    await user.click(book("Book 1"))
+    await user.keyboard("{Meta>}a{/Meta}")
+    await openMenu("Book 1")
+    await user.click(item(/^Send to Kindle/) as HTMLElement)
+
+    expect(api.sendToKindle).toHaveBeenCalledWith([1, 2])
+  })
+
+  it("keeps its other edition until the user says so", async () => {
+    const { api, user } = await open(withStates({}, ["otherEdition"]))
+    await openMenu("Book 1")
+    expect(item(/^Send to Kindle/)).toHaveAttribute("aria-disabled", "true")
+    await user.click(item(/^Replace/) as HTMLElement)
+    expect(api.replaceOnKindle).not.toHaveBeenCalled()
+
+    const dialog = await screen.findByRole("dialog", { name: /“Book 1”/ })
+    await user.click(within(dialog).getByRole("button", { name: "Replace" }))
+    expect(api.replaceOnKindle).toHaveBeenCalledWith(1)
+  })
+
+  it("gives a book of its own to the Library, and never to the Trash", async () => {
+    const { api, user } = await open(withStates())
+    await openMenu("Book 4")
+    expect(item(/^Move to Trash/)).toBeNull()
+    expect(item(/^Send to Kindle/)).toBeNull()
+    await user.click(item(/^Add to Library/) as HTMLElement)
+
+    expect(api.addFromKindle).toHaveBeenCalledWith([4])
+  })
+
+  it("is ejected, or taken, from the status bar", async () => {
+    const { api, user, changeShelf } = await open(withStates())
+    expect(screen.getByText(/12.3 GB free/)).toBeVisible()
+    await user.click(button(/^Eject/))
+    expect(api.ejectKindle).toHaveBeenCalledOnce()
+
+    const found = {
+      ...makeShelf().kindle,
+      foundFolder: "/Volumes/Kindle/ebooks",
+    }
+    act(() => changeShelf(makeShelf({ kindle: found })))
+    await user.click(await screen.findByRole("button", { name: "Use it" }))
+    expect(api.acceptFoundKindle).toHaveBeenCalledOnce()
+  })
 })

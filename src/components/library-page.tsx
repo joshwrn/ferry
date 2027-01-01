@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactElement } from "react"
+import { useRef, type ReactElement } from "react"
 import { BookPlusIcon, SearchXIcon } from "lucide-react"
-import type { Activity, Book } from "@shared/domain"
+import type { Activity, Shelf } from "@shared/domain"
 
 import { searchBooks, sortBooks, SORTS } from "@/lib/arrange"
+import { useBookActions } from "@/lib/book-actions"
 import { useFreshBooks } from "@/lib/fresh-books"
 import { useSelection } from "@/lib/selection"
 import { useActivity } from "@/lib/shelf"
@@ -10,9 +11,14 @@ import { useShortcut } from "@/lib/shortcuts"
 import { useStoredChoice } from "@/lib/stored-choice"
 import { BlankPage } from "@/components/blank-page"
 import { BookList, VIEWS } from "@/components/book-list"
-import { progressOf, StatusBar } from "@/components/status-bar"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import {
+  progressOf,
+  StatusBar,
+  type StateFilter,
+} from "@/components/status-bar"
+import { SyncButton } from "@/components/sync-button"
 import { Toolbar } from "@/components/toolbar"
-import { TrashDialog } from "@/components/trash-dialog"
 import { Button } from "@/components/ui/button"
 
 const EmptyLibrary = ({
@@ -40,29 +46,40 @@ const EmptyLibrary = ({
     </BlankPage>
   )
 
+/** Which books the page shows. */
+export type Search = { query: string; state: StateFilter | null }
+
+export const EVERY_BOOK: Search = { query: "", state: null }
+
 /** The Library: its books, with the tools over them and the counts under them. */
 export const LibraryPage = ({
-  books,
-  query,
+  shelf: { books, kindle },
+  search,
   onSearch,
   onAdd,
   onOpenSettings,
 }: {
-  books: Book[]
-  query: string
-  onSearch: (query: string) => void
+  shelf: Shelf
+  search: Search
+  onSearch: (search: Search) => void
   onAdd: () => void
   onOpenSettings: () => void
 }): ReactElement => {
   const [sort, setSort] = useStoredChoice("sort", SORTS, "author")
   const [view, setView] = useStoredChoice("view", VIEWS, "grid")
-  const [trashing, setTrashing] = useState<Book[]>([])
-  const [isTrashOpen, setTrashOpen] = useState(false)
   const searchField = useRef<HTMLInputElement>(null)
   const activity = useActivity()
 
-  const shown = sortBooks(searchBooks(books, query), sort)
+  const { query, state: filter } = search
+  const filtered = filter
+    ? books.filter(({ state }) => state === filter)
+    : books
+  const shown = sortBooks(searchBooks(filtered, query), sort)
   const selection = useSelection(shown)
+  const { actions, question, isAsking, closeQuestion } = useBookActions(
+    selection,
+    kindle.isConnected,
+  )
   const { freshIds, settle } = useFreshBooks(books)
 
   useShortcut("search", () => {
@@ -71,11 +88,6 @@ export const LibraryPage = ({
   })
   useShortcut("showGrid", () => setView("grid"))
   useShortcut("showList", () => setView("list"))
-
-  const askToTrash = (): void => {
-    setTrashing(selection.books)
-    setTrashOpen(true)
-  }
 
   const renderBooks = (): ReactElement => {
     if (books.length === 0)
@@ -91,11 +103,11 @@ export const LibraryPage = ({
       <BookList
         books={shown}
         view={view}
-        arrangement={`${sort} ${query}`}
+        arrangement={`${sort} ${filter} ${query}`}
         selection={selection}
         freshIds={freshIds}
         onSettled={settle}
-        onTrash={askToTrash}
+        actions={actions}
       />
     )
   }
@@ -105,28 +117,33 @@ export const LibraryPage = ({
       <Toolbar
         tools={{
           query,
-          onSearch,
+          onSearch: (next) => onSearch({ query: next, state: filter }),
           searchRef: searchField,
           sort,
           onSort: setSort,
           view,
           onView: setView,
           onAdd,
+          syncButton: (
+            <SyncButton books={books} kindle={kindle} activity={activity} />
+          ),
         }}
         onOpenSettings={onOpenSettings}
       />
       <main className="flex min-h-0 flex-1 flex-col">{renderBooks()}</main>
       <StatusBar
-        total={books.length}
+        books={books}
         shown={shown.length}
         selected={selection.books.length}
+        filter={filter}
+        onFilter={(state) => onSearch({ query, state })}
+        kindle={kindle}
         activity={activity}
       />
-      <TrashDialog
-        isOpen={isTrashOpen}
-        books={trashing}
-        onTrash={selection.moveOff}
-        onClose={() => setTrashOpen(false)}
+      <ConfirmDialog
+        isOpen={isAsking}
+        question={question}
+        onClose={closeQuestion}
       />
     </>
   )

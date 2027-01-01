@@ -1,3 +1,4 @@
+import { close, open } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { buffer } from "node:stream/consumers"
 import { promisify } from "node:util"
@@ -66,12 +67,16 @@ const withoutTrailingBytes = (bytes: Buffer): Buffer | null => {
 }
 
 const openZip = async (path: string): Promise<ZipFile> => {
+  const file = await promisify(open)(path, "r")
   try {
-    return await promisify<string, yauzl.Options, ZipFile>(yauzl.open)(
-      path,
+    return await promisify<number, yauzl.Options, ZipFile>(yauzl.fromFd)(
+      file,
       OPTIONS,
     )
   } catch (error) {
+    // `yauzl.open` closes the file as well, but when that fails, as on a disk that has just gone, it throws
+    // where nothing can catch it.
+    await promisify(close)(file).catch(() => {})
     if (isDiskError(error)) throw error
     const bytes = withoutTrailingBytes(await readFile(path))
     if (!bytes) throw error

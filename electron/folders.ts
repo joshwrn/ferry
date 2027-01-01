@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
 import path from "node:path"
 
+import type { Side } from "../shared/domain.ts"
 import { canonical } from "./files.ts"
 
 /** The database of a calibre library. Renaming a file beside it breaks calibre. */
@@ -10,6 +11,8 @@ const CALIBRES_OWN =
   "This is calibre’s own library. Choose another folder, and your books can be copied in."
 const INSIDE_EACH_OTHER =
   "The Library and the Kindle folder cannot be inside each other."
+const VOLUMES = "/Volumes"
+
 const TOO_WIDE = "Choose a folder that is only for books."
 const GONE = "This folder is not there."
 
@@ -65,10 +68,8 @@ const isInCalibreLibrary = (folder: string): boolean => {
 const isTopOfDisk = (folder: string): boolean => {
   const place = realPlace(folder)
   const parent = path.dirname(place)
-  return parent === place || parent === "/Volumes"
+  return parent === place || parent === VOLUMES
 }
-
-export type Side = "library" | "kindle"
 
 /** What the folders are compared with. */
 export type Surroundings = {
@@ -86,8 +87,8 @@ export const checkFolder = (
 ): string | null => {
   if (statSync(folder, { throwIfNoEntry: false })?.isFile()) return GONE
   if (isInCalibreLibrary(realPlace(folder))) return CALIBRES_OWN
-  if (side === "library" && (isWithin(home, folder) || isTopOfDisk(folder)))
-    return TOO_WIDE
+  if (isWithin(home, folder) || isWithin(VOLUMES, folder)) return TOO_WIDE
+  if (side === "library" && isTopOfDisk(folder)) return TOO_WIDE
   if (calibreLibrary && overlaps(folder, calibreLibrary)) return CALIBRES_OWN
   if (otherFolder && overlaps(folder, otherFolder)) return INSIDE_EACH_OTHER
   return null

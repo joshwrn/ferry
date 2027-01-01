@@ -7,9 +7,9 @@ import { EpubError, readEpub, type Epub } from "./epub/index.ts"
 import {
   canonical,
   existingPath,
+  folderProblem,
   freePath,
   isFolder,
-  isForbidden,
   makeFolder,
   placeNew,
   removeEmptyFolders,
@@ -86,10 +86,15 @@ export class Library {
       }
     } catch (error) {
       console.error(error)
-      this.problem = isForbidden(error)
-        ? "macOS does not let the app read this folder. You can allow it in System Settings, under Privacy & Security."
-        : "The disk could not read this folder."
+      this.problem = folderProblem(error)
     }
+  }
+
+  /** A scan for a job that needs the books, and so fails without them. */
+  public async scanOrFail(): Promise<void> {
+    await this.scan()
+    if (this.problem)
+      throw new Error(`The Library cannot be used. ${this.problem}`)
   }
 
   public find(id: number): BookFile | undefined {
@@ -101,9 +106,7 @@ export class Library {
     sources: string[],
     onProgress: (done: number, total: number) => void = () => {},
   ): Promise<AddResult> {
-    await this.scan()
-    if (this.problem)
-      throw new Error(`The Library cannot be used. ${this.problem}`)
+    await this.scanOrFail()
 
     const { epubs, unsupported } = await findFiles(sources)
     const here = this.files.map(({ epub }) => epub)

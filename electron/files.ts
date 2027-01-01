@@ -75,8 +75,14 @@ export const isFolder = async (folder: string): Promise<boolean> => {
 }
 
 /** macOS asks the user before an app may read a folder such as Documents, and the user can say no. */
-export const isForbidden = (error: unknown): boolean =>
+const isForbidden = (error: unknown): boolean =>
   hasCode(error, "EPERM", "EACCES")
+
+/** Why a folder that is there cannot be read, in words for the user. */
+export const folderProblem = (error: unknown): string =>
+  isForbidden(error)
+    ? "macOS does not let the app read this folder. You can allow it in System Settings, under Privacy & Security."
+    : "The disk could not read this folder."
 
 /** Asks the disk, because only the disk knows which names are the same to it. */
 const isTaken = async (place: string): Promise<boolean> => {
@@ -142,20 +148,22 @@ export const removeEmptyFolders = async (
 
 /** Copies a file beside its destination, whole and on the disk, and gives the path of the copy. The
  * name starts with a dot and does not end in `.epub`, so neither this app nor KOReader takes it for a
- * book.
- *
- * It copies the bytes alone. `copyFile` also takes what macOS keeps about a file, and a Kindle then
- * gets a second file, `._Title.epub`, for it. */
+ * book. It copies the bytes alone, and not the dates and the rights of the source. */
 const writeDraft = async (
   source: string,
   destination: string,
 ): Promise<string> => {
-  const draft = path.join(path.dirname(destination), `.bc-${randomUUID()}.part`)
+  const folder = path.dirname(destination)
+  const name = `.bc-${randomUUID()}.part`
+  const draft = path.join(folder, name)
   try {
     await pipeline(
       createReadStream(source),
       createWriteStream(draft, { flags: "wx", flush: true }),
     )
+    // macOS notes on every new file which program made it. The disk of a Kindle has no place for that,
+    // so it gets a second file, which would follow the book as `._Title.epub`.
+    await rm(path.join(folder, `._${name}`), { force: true })
     return draft
   } catch (error) {
     await rm(draft, { force: true }).catch(() => {})
@@ -163,8 +171,14 @@ const writeDraft = async (
   }
 }
 
-const moveDraft = async (draft: string, destination: string): Promise<void> => {
+/** Puts a draft in its place. `check` runs at the last moment, and throws to leave everything as it is. */
+const moveDraft = async (
+  draft: string,
+  destination: string,
+  check: () => Promise<void>,
+): Promise<void> => {
   try {
+    await check()
     await rename(draft, destination)
   } catch (error) {
     await rm(draft, { force: true }).catch(() => {})
@@ -176,16 +190,20 @@ const moveDraft = async (draft: string, destination: string): Promise<void> => {
 export const placeNew = async (
   source: string,
   destination: string,
-): Promise<void> => {
-  const draft = await writeDraft(source, destination)
+): Promise<void> =>
+  moveDraft(await writeDraft(source, destination), destination, async () => {
+    if (await isTaken(destination))
+      throw new Error(`${path.basename(destination)} is already there.`)
+  })
 
-  // `rename` overwrites, so this looks at the last moment.
-  if (await isTaken(destination)) {
-    await rm(draft, { force: true })
-    throw new Error(`${path.basename(destination)} is already there.`)
-  }
-  await moveDraft(draft, destination)
-}
+/** Copies a file over another one. This is the only function that overwrites a book. `check` throws when
+ * one of the two is no longer what the caller took it for. */
+export const replaceFile = async (
+  source: string,
+  destination: string,
+  check: () => Promise<void>,
+): Promise<void> =>
+  moveDraft(await writeDraft(source, destination), destination, check)
 
 export type FoundFiles = {
   files: string[]

@@ -16,6 +16,9 @@
     "target": [
       "dmg"
     ],
+    "extendInfo": {
+      "NSRemovableVolumesUsageDescription": "Better Calibre reads the books on your Kindle and copies new ones to it."
+    },
     "artifactName": "${productName}-Mac-${version}-Installer.${ext}"
   }
 }

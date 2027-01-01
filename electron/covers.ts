@@ -19,6 +19,14 @@ const shrink = ({ bytes }: Cover): Cover | null => {
   return { bytes: small.toJPEG(THUMBNAIL_QUALITY), type: "image/jpeg" }
 }
 
+/** What the thumbnails are kept as. All but the first are covers as the book has them. */
+const EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/svg+xml": "svg",
+}
+
 /** The covers that the page shows, by the contents key of their book. A key is for one version of a
  * book, so a cover that was read once never goes stale. */
 export class Covers {
@@ -51,17 +59,21 @@ export class Covers {
   }
 
   private async findThumbnail(key: string): Promise<Cover> {
-    const file = path.join(this.folder, `${key}.jpg`)
-    try {
-      return { bytes: await readFile(file), type: "image/jpeg" }
-    } catch {
-      // It was never made, or the user emptied the folder.
+    const fileOf = (extension: string): string =>
+      path.join(this.folder, `${key}.${extension}`)
+    for (const [type, extension] of Object.entries(EXTENSIONS)) {
+      try {
+        return { bytes: await readFile(fileOf(extension)), type }
+      } catch {
+        // It was never made, or the user emptied the folder.
+      }
     }
     const cover = await this.full(key)
-    const small = shrink(cover)
-    if (!small) return cover
+    const thumbnail = shrink(cover) ?? cover
+    const extension = EXTENSIONS[thumbnail.type]
+    if (!extension) return thumbnail
     await mkdir(this.folder, { recursive: true })
-    await writeFile(file, small.bytes)
-    return small
+    await writeFile(fileOf(extension), thumbnail.bytes)
+    return thumbnail
   }
 }
