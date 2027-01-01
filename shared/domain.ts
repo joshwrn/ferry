@@ -59,6 +59,18 @@ export type BookState =
 export const needsSending = ({ state }: { state: BookState }): boolean =>
   state === "missing" || state === "changed"
 
+export type ReadingStatus = "reading" | "onHold" | "finished" | "abandoned"
+
+/** What KOReader says about the reading of a book. */
+export type Reading = {
+  status: ReadingStatus
+  /** From 0 to 1. KOReader does not always say it. */
+  progress: number | null
+  secondsRead: number | null
+  /** In milliseconds. */
+  lastReadAt: number | null
+}
+
 export type Book = {
   id: number
   state: BookState
@@ -69,6 +81,10 @@ export type Book = {
   coverKey: string | null
   /** The type that a new cover must have, or null for a kind that the app cannot replace. */
   coverType: CoverType | null
+  /** Null for a book that was never opened on the Kindle. */
+  reading: Reading | null
+  /** KOReader shows a cover or details that the user chose there, and not those of the EPUB. */
+  hasKoreaderDetails: boolean
   /** When the book came into the Library, in milliseconds. */
   addedAt: number
   /** Why the EPUB cannot be read. */
@@ -144,6 +160,8 @@ export type SendResult = {
   failed: string[]
   /** The Kindle went away before the end. */
   isCutOff: boolean
+  /** KOReader may go on showing the old covers of what was sent. */
+  hasOldCovers: boolean
 }
 
 /** What takes main long enough for the user to want to stop it. */

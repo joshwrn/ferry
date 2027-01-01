@@ -8,6 +8,7 @@ import { searchBooks, sortBooks, SORTS } from "@/lib/arrange"
 import { useBookActions } from "@/lib/book-actions"
 import { commandsFor } from "@/lib/book-commands"
 import type { Editor } from "@/lib/editor"
+import type { Filter } from "@/lib/filters"
 import { useFreshBooks } from "@/lib/fresh-books"
 import { useLookUp } from "@/lib/look-up"
 import { useSelection } from "@/lib/selection"
@@ -19,7 +20,7 @@ import { BookList, VIEWS } from "@/components/book-list"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { DetailsPanel } from "@/components/details/details-panel"
 import { LookUpDialog } from "@/components/details/look-up-dialog"
-import { StatusBar, type StateFilter } from "@/components/status-bar"
+import { StatusBar } from "@/components/status-bar"
 import { SyncButton } from "@/components/sync-button"
 import { Toolbar } from "@/components/toolbar"
 import { Button } from "@/components/ui/button"
@@ -50,9 +51,9 @@ const EmptyLibrary = ({
   )
 
 /** Which books the page shows. */
-export type Search = { query: string; state: StateFilter | null }
+export type Search = { query: string; filter: Filter | null }
 
-export const EVERY_BOOK: Search = { query: "", state: null }
+export const EVERY_BOOK: Search = { query: "", filter: null }
 
 /** The Library: its books, with the tools over them and the counts under them. */
 export const LibraryPage = ({
@@ -76,11 +77,11 @@ export const LibraryPage = ({
   const searchField = useRef<HTMLInputElement>(null)
   const activity = useActivity()
 
-  const { query, state: filter } = search
-  const filtered = filter
-    ? books.filter(({ state }) => state === filter)
-    : books
-  const shown = sortBooks(searchBooks(filtered, query), sort)
+  const { query, filter } = search
+  const shown = sortBooks(
+    searchBooks(filter ? books.filter(filter.accepts) : books, query),
+    sort,
+  )
   const selection = useSelection(shown)
   useImperativeHandle(editor.showBook, () => (id) => {
     flushSync(() => {
@@ -119,13 +120,24 @@ export const LibraryPage = ({
         <BlankPage
           icon={SearchXIcon}
           title={`Nothing found for “${query.trim()}”`}
-        />
+        >
+          {/* The book can be there, and only the filter hides it. */}
+          {filter && (
+            <Button
+              variant="outline"
+              className="mt-2"
+              onClick={() => onSearch({ query, filter: null })}
+            >
+              Search every book
+            </Button>
+          )}
+        </BlankPage>
       )
     return (
       <BookList
         books={shown}
         view={view}
-        arrangement={`${sort} ${filter} ${query}`}
+        arrangement={`${sort} ${filter?.label} ${query}`}
         selection={selection}
         freshIds={freshIds}
         onSettled={settle}
@@ -142,7 +154,7 @@ export const LibraryPage = ({
       <Toolbar
         tools={{
           query,
-          onSearch: (next) => onSearch({ query: next, state: filter }),
+          onSearch: (next) => onSearch({ query: next, filter }),
           searchRef: searchField,
           sort,
           onSort: setSort,
@@ -177,7 +189,7 @@ export const LibraryPage = ({
         shown={shown.length}
         selected={selection.books.length}
         filter={filter}
-        onFilter={(state) => onSearch({ query, state })}
+        onFilter={(next) => onSearch({ query, filter: next })}
         kindle={kindle}
         activity={activity}
       />

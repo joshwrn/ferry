@@ -44,47 +44,57 @@ export const marksOf = ({ state, problem }: Book): Mark[] => {
   ]
 }
 
-/** What is not as it should be with a book, each as an icon with a tooltip. */
+/** An icon with a tooltip. A cover can have any colour, so there it brings its own ground. */
+export const MarkIcon = ({
+  mark: { icon: Icon, label },
+  isOnCover,
+}: {
+  mark: Mark
+  isOnCover: boolean
+}): ReactElement => (
+  <Tooltip>
+    <TooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={label}
+          className={cn(
+            "flex size-6 items-center justify-center rounded-full",
+            isOnCover
+              ? "bg-black/60 text-white backdrop-blur-sm"
+              : "text-muted-foreground",
+          )}
+        />
+      }
+    >
+      <Icon className="size-3.5" />
+    </TooltipTrigger>
+    <TooltipContent>{label}</TooltipContent>
+  </Tooltip>
+)
+
+/** What is not as it should be with a book. */
 export const BookMarks = ({
   book,
   isOnCover = false,
   className,
 }: {
   book: Book
-  /** A cover can have any colour, so there each icon brings its own ground. */
   isOnCover?: boolean
   className?: string
 }): ReactElement => (
   <span className={cn("flex gap-1", className)}>
     <AnimatePresence initial={false}>
-      {marksOf(book).map(({ icon: Icon, label }) => (
+      {marksOf(book).map((mark) => (
         <motion.span
-          key={label}
+          key={mark.label}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.3 }}
           className="flex"
         >
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span
-                  role="img"
-                  aria-label={label}
-                  className={cn(
-                    "flex size-6 items-center justify-center rounded-full",
-                    isOnCover
-                      ? "bg-black/60 text-white backdrop-blur-sm"
-                      : "text-muted-foreground",
-                  )}
-                />
-              }
-            >
-              <Icon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-          </Tooltip>
+          <MarkIcon mark={mark} isOnCover={isOnCover} />
         </motion.span>
       ))}
     </AnimatePresence>

@@ -19,9 +19,8 @@ export const App = (): ReactElement => {
   const [search, setSearch] = useState(EVERY_BOOK)
   // The last book of a filter can leave it, as in a Sync, and then there is no button to turn it off.
   const isFilterEmpty =
-    search.state !== null &&
-    shelf?.books.every(({ state }) => state !== search.state)
-  if (isFilterEmpty) setSearch({ ...search, state: null })
+    shelf && search.filter && !shelf.books.some(search.filter.accepts)
+  if (isFilterEmpty) setSearch({ ...search, filter: null })
   // The new books say that they are in, so no search may hide them.
   const addBooks = useAddBooks({ onAdded: () => setSearch(EVERY_BOOK) })
   // Here, so that an edit outlives a Library that goes away.

@@ -28,12 +28,20 @@ book that is missing there or has changed. It never deletes one.
 Double-click a book to edit its details and its cover. They are saved in the EPUB itself, and the next Sync
 sends them to the Kindle.
 
+With the Kindle connected, the app also shows what KOReader knows: which books you are reading and how far you
+are, how long that took, and which ones you have finished. It only reads this, and remembers it when the Kindle
+is away.
+
 With [calibre](https://calibre-ebook.com) in the Applications folder, the app uses its commands for two more things:
 
 - **Other formats**: a MOBI, AZW3, FB2, Word or RTF file is converted to an EPUB when you add it.
 - **Look up details**: finds the description, the cover and more of a book. This is the only thing that
   uses the internet, and only when you ask for it. It sends the title, the authors and the ISBN to Google and
   Open Library. With several books selected, it fills in missing descriptions and tags by itself.
+
+What it leaves to others: reading (KOReader does that), formats other than EPUB, deleting books from the Kindle,
+and a Kindle that connects without showing up as a disk. A book that you delete in KOReader comes back with the
+next Sync, unless you also take it out of the Library.
 
 Where the code is:
 

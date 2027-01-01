@@ -384,15 +384,13 @@ export class Bookshelf {
         )
       if (deliveries.length === 0 && problemWhenNone)
         throw new Error(problemWhenNone)
-      const result = await kindle.send(deliveries, {
+      return kindle.send(deliveries, {
         onProgress: (done) => {
           onProgress(done, deliveries.length)
           this.announceShelf()
         },
         shouldStop: () => signal.aborted,
       })
-      await kindle.scan()
-      return { ...result, isCutOff: result.isCutOff || !kindle.isConnected }
     })
   }
 

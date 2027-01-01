@@ -1,4 +1,4 @@
-import type { BookFile } from "./book-files.ts"
+import type { BookFile, KindleFile } from "./book-files.ts"
 import type { Epub } from "./epub/index.ts"
 import { canonical } from "./files.ts"
 
@@ -7,14 +7,14 @@ export type Pair =
   | {
       state: "synced" | "changed" | "otherEdition"
       library: BookFile
-      kindle: BookFile
+      kindle: KindleFile
     }
   | {
       state: "missing" | "unknown" | "unreadable"
       library: BookFile
       kindle: null
     }
-  | { state: "onlyOnKindle"; library: null; kindle: BookFile }
+  | { state: "onlyOnKindle"; library: null; kindle: KindleFile }
 
 /** The full title and the first author. A book without a title has no name to be known by. */
 export const nameKey = (epub: Epub | null): string | null => {
@@ -37,7 +37,7 @@ const RULES: {
  * overwrite the other (`docs/adr/0002-books-are-paired-by-their-text.md`). */
 export const pairBooks = (
   inLibrary: BookFile[],
-  onKindle: BookFile[] | null,
+  onKindle: KindleFile[] | null,
 ): Pair[] => {
   const pairs: Pair[] = []
   const libraryLeft = new Set(inLibrary)

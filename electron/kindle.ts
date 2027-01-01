@@ -9,6 +9,7 @@ import {
   nextId,
   scanBooks,
   type BookFile,
+  type KindleFile,
 } from "./book-files.ts"
 import {
   folderProblem,
@@ -17,16 +18,26 @@ import {
   placeNew,
   replaceFile,
 } from "./files.ts"
+import {
+  addReading,
+  findKoreaderRoot,
+  KINDLE_ROOT,
+  refreshCovers,
+} from "./koreader.ts"
 import { placeOf } from "./library.ts"
 
 /** Where macOS mounts other disks. */
 export const VOLUMES = "/Volumes"
 
-/** What the Kindle calls the folder that the Mac mounts. */
-const KINDLE_ROOT = "/mnt/us"
-
 /** What was on the Kindle when it was last here, so that the app still knows while it is away. */
-type Memory = { version: 1; folder: string; seenAt: number; files: BookFile[] }
+type Memory = {
+  version: 2
+  folder: string
+  seenAt: number
+  files: KindleFile[]
+  /** The books that KOReader may still show with their old covers. */
+  staleCovers: string[]
+}
 
 /** The disk that holds a folder, such as `/Volumes/Kindle`. Null for the disk of the Mac. */
 export const volumeOf = (folder: string): string | null => {
@@ -71,7 +82,7 @@ const isMounted = async (folder: string): Promise<boolean> => {
 }
 
 /** A book to send, and the file that it replaces on the Kindle. */
-export type Delivery = { book: BookFile; replaces: BookFile | null }
+export type Delivery = { book: BookFile; replaces: KindleFile | null }
 
 const inMegabytes = (bytes: number): string =>
   `${Math.ceil(bytes / 1e6).toLocaleString()} MB`
@@ -92,13 +103,17 @@ export const spaceNeeded = (deliveries: Delivery[]): number => {
 export class Kindle {
   public readonly folder: string
   public readonly volume: string | null
-  public files: BookFile[] = []
+  public files: KindleFile[] = []
   public isConnected = false
   /** Why the folder cannot be read, while the Kindle is connected. */
   public problem: string | null = null
   /** Null when this folder was never seen. */
   public lastSeenAt: number | null = null
   public freeSpace: number | null = null
+  private staleCovers = new Set<string>()
+  /** A full disk would make each scan try for seconds, so a refresh that fails waits for the next send, or
+   * for the Kindle to come back. */
+  private canRefreshCovers = true
   private readonly memoryFile: string
 
   public constructor(folder: string, memoryFile: string) {
@@ -112,9 +127,14 @@ export class Kindle {
    * about its books, so then they stay as they were. */
   public async scan(): Promise<void> {
     try {
+      if (!this.isConnected) this.canRefreshCovers = true
       this.isConnected = await this.isHere()
       if (!this.isConnected) return
-      const files = await scanBooks(this.folder, this.files)
+      const root = await findKoreaderRoot(this.folder)
+      const files = await addReading(
+        await scanBooks(this.folder, this.files),
+        root,
+      )
       const { bavail, bsize } = await statfs(this.folder)
       this.isConnected = await this.isHere()
       if (!this.isConnected) return
@@ -122,6 +142,7 @@ export class Kindle {
       this.problem = null
       this.freeSpace = bavail * bsize
       this.lastSeenAt = Date.now()
+      await this.refreshCovers(root)
       this.remember()
     } catch (error) {
       this.isConnected = await this.isHere()
@@ -153,7 +174,7 @@ export class Kindle {
         `The Kindle has ${inMegabytes(this.freeSpace)} free, and these books need ${inMegabytes(needed)}.`,
       )
 
-    const result: SendResult = { sent: 0, failed: [], isCutOff: false }
+    const result = { sent: 0, failed: [] as string[], isCutOff: false }
     for (const [index, { book, replaces }] of deliveries.entries()) {
       if (shouldStop()) break
       onProgress(index)
@@ -172,17 +193,28 @@ export class Kindle {
     }
     // The Kindle can be away now, and then no scan writes down what it got.
     this.remember()
-    return result
+    await this.scan()
+    return {
+      ...result,
+      isCutOff: result.isCutOff || !this.isConnected,
+      hasOldCovers: result.sent > 0 && this.staleCovers.size > 0,
+    }
   }
 
   private async deliver(
     book: BookFile,
-    replaces: BookFile | null,
+    replaces: KindleFile | null,
   ): Promise<void> {
     if (!book.epub) throw new Error("This book cannot be read.")
-    const name = placeOf(book.epub.details, book.path).name
+    // Without the folders of the Library. KOReader opens on this folder, and shows what is right in it.
+    const { name } = placeOf(book.epub.details, book.path)
     const destination =
       replaces?.path ?? (await freePath(this.folder, name, ".epub"))
+    // Written down first, so that the next scan makes it good when this is cut off. A new book too, because
+    // KOReader still has the cover of one that was deleted there.
+    this.staleCovers.add(destination)
+    this.canRefreshCovers = true
+    this.remember()
     await (replaces
       ? replaceFile(book.path, destination, async () => {
           await assertUnchanged(book)
@@ -190,14 +222,29 @@ export class Kindle {
         })
       : placeNew(book.path, destination))
 
-    const delivered: BookFile = {
+    const delivered: KindleFile = {
       ...book,
       id: replaces?.id ?? nextId(),
       path: destination,
       // No file has this time, so the next scan reads what really arrived.
       modifiedAt: 0,
+      reading: replaces?.reading ?? null,
+      hasKoreaderDetails: replaces?.hasKoreaderDetails ?? false,
     }
     this.files = [...this.files.filter((file) => file !== replaces), delivered]
+  }
+
+  /** The books are there all the same when this fails. */
+  private async refreshCovers(root: string | null): Promise<void> {
+    if (!this.canRefreshCovers) return
+    try {
+      if (root) await refreshCovers(root, [...this.staleCovers])
+      // A Kindle that has just gone away looks like one without a KOReader.
+      if (await this.isHere()) this.staleCovers.clear()
+    } catch (error) {
+      console.error(error)
+      this.canRefreshCovers = false
+    }
   }
 
   private async isHere(): Promise<boolean> {
@@ -210,10 +257,11 @@ export class Kindle {
 
   private remember(): void {
     const memory: Memory = {
-      version: 1,
+      version: 2,
       folder: this.folder,
       seenAt: this.lastSeenAt ?? 0,
       files: this.files,
+      staleCovers: [...this.staleCovers],
     }
     try {
       const draft = `${this.memoryFile}.part`
@@ -227,8 +275,9 @@ export class Kindle {
   private recall(): void {
     try {
       const memory: Memory = JSON.parse(readFileSync(this.memoryFile, "utf8"))
-      if (memory.version !== 1 || memory.folder !== this.folder) return
+      if (memory.version !== 2 || memory.folder !== this.folder) return
       this.files = memory.files.map((file) => ({ ...file, id: nextId() }))
+      this.staleCovers = new Set(memory.staleCovers)
       this.lastSeenAt = memory.seenAt
     } catch {
       // There is none yet, or it is broken, and the next scan writes it again.

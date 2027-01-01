@@ -1,8 +1,10 @@
 import { useState, type ReactElement } from "react"
-import type { Book } from "@shared/domain"
+import { CheckIcon } from "lucide-react"
+import type { Book, Reading } from "@shared/domain"
 
+import { STATUS_TEXTS } from "@/lib/describe-reading"
 import { cn } from "@/lib/utils"
-import { BookMarks, marksOf } from "@/components/book-marks"
+import { BookMarks, MarkIcon, marksOf } from "@/components/book-marks"
 
 /** Cloth for the books that have no cover. Each holds white text at 4.5:1 or better. */
 const CLOTHS = [
@@ -50,13 +52,45 @@ const PlainCover = ({
         >
           {book.name}
         </span>
-        <span className="line-clamp-2 text-xs wrap-anywhere text-white/80">
+        <span
+          className={cn(
+            "line-clamp-2 text-xs wrap-anywhere text-white/80",
+            hasMarks && book.reading?.status === "finished" && "pr-6",
+            hasMarks && book.reading?.status === "reading" && "pb-2",
+          )}
+        >
           {book.details.authors.join(", ")}
         </span>
       </>
     )}
   </span>
 )
+
+/** How far the book is, along the bottom of its cover. */
+const ReadingMark = ({
+  reading,
+}: {
+  reading: Reading
+}): ReactElement | null => {
+  if (reading.status === "finished")
+    return (
+      <span className="absolute right-1.5 bottom-1.5">
+        <MarkIcon
+          mark={{ icon: CheckIcon, label: STATUS_TEXTS.finished }}
+          isOnCover
+        />
+      </span>
+    )
+  if (reading.status !== "reading" || reading.progress === null) return null
+  return (
+    <span className="absolute inset-x-1.5 bottom-1.5 h-2 rounded-full bg-black/60 p-0.5 backdrop-blur-sm">
+      <span
+        className="block h-full rounded-full bg-white"
+        style={{ width: `${reading.progress * 100}%` }}
+      />
+    </span>
+  )
+}
 
 /** The cover of a book at 2:3. */
 export const BookCover = ({
@@ -68,7 +102,7 @@ export const BookCover = ({
 }: {
   book: Book
   isSmall?: boolean
-  /** Shows what is not as it should be in the corner. */
+  /** Shows how far it is read, and in the corner what is not as it should be. */
   hasMarks?: boolean
   /** The address of a picture that takes the place of the cover. */
   newCover?: string
@@ -109,6 +143,7 @@ export const BookCover = ({
           className="absolute top-1.5 right-1.5"
         />
       )}
+      {hasMarks && book.reading && <ReadingMark reading={book.reading} />}
     </span>
   )
 }
