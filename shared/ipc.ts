@@ -47,6 +47,8 @@ export type Requests = {
   /** Opens a book in the app that macOS has for EPUBs. */
   openBook: (id: number) => Promise<void>
   showInFinder: (id: number) => Promise<void>
+  /** Opens the search of Goodreads for a book, in the browser. */
+  findOnGoodreads: (id: number) => Promise<void>
 
   /** Sends every book that the Kindle does not have, or has in an older form. */
   sync: () => Promise<SendResult>
@@ -93,6 +95,7 @@ export const CHANNELS = {
   trashBooks: "books:trash",
   openBook: "books:open",
   showInFinder: "books:show-in-finder",
+  findOnGoodreads: "books:find-on-goodreads",
   sync: "kindle:sync",
   sendToKindle: "kindle:send",
   replaceOnKindle: "kindle:replace",

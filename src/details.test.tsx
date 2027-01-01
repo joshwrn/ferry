@@ -655,6 +655,44 @@ describe("Opening a book in another app", () => {
   })
 })
 
+describe("Finding a book on Goodreads", () => {
+  it("saves a new title first, because the search is for it", async () => {
+    const { api, user } = await openDetails()
+    const disk = Promise.withResolvers<void>()
+    api.updateBook.mockReturnValueOnce(disk.promise)
+    await user.type(field("Title"), " II")
+    await user.click(button("Find on Goodreads") as HTMLElement)
+    expect(api.updateBook).toHaveBeenCalledOnce()
+    expect(api.findOnGoodreads).not.toHaveBeenCalled()
+
+    await act(async () => disk.resolve())
+    await waitFor(() => expect(api.findOnGoodreads).toHaveBeenCalledWith(1))
+  })
+
+  it("needs only the title, also of a book on a Kindle that is away", async () => {
+    const shelf = shelfWith({ ...DUNE, state: "onlyOnKindle" })
+    const { api, user } = await openDetails("Dune", {
+      ...shelf,
+      kindle: { ...shelf.kindle, isConnected: false },
+    })
+    await user.click(button("Find on Goodreads") as HTMLElement)
+
+    await waitFor(() => expect(api.findOnGoodreads).toHaveBeenCalledWith(1))
+  })
+
+  it("says so when the browser does not open", async () => {
+    const { api, user } = await openDetails()
+    api.findOnGoodreads.mockRejectedValueOnce(
+      new Error("macOS could not open your browser."),
+    )
+    await user.click(button("Find on Goodreads") as HTMLElement)
+
+    expect(
+      await screen.findByText("macOS could not open your browser."),
+    ).toBeInTheDocument()
+  })
+})
+
 describe("A new cover", () => {
   const PICTURE = new File(["x"], "cover.png", { type: "image/png" })
   const paste = (files: File[], text = ""): boolean => {

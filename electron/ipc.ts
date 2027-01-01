@@ -17,10 +17,11 @@ import {
   type Side,
 } from "../shared/domain.ts"
 import { CHANNELS, type Events, type Requests } from "../shared/ipc.ts"
-import { BOOK_FORMATS } from "./book-files.ts"
+import { BOOK_FORMATS, nameOf } from "./book-files.ts"
 import type { Bookshelf } from "./bookshelf.ts"
 import { ejectVolume } from "./eject.ts"
 import { findCovers } from "./find-covers.ts"
+import { goodreadsSearchFor } from "./goodreads.ts"
 import { VOLUMES } from "./kindle.ts"
 import { downloadPicture } from "./picture.ts"
 import type { SettingsStore } from "./settings.ts"
@@ -151,6 +152,13 @@ export const registerIpc = (
   handle("showInFinder", (value) => {
     const file = bookshelf.findFile(Id.parse(value))
     if (file) shell.showItemInFolder(file.path)
+  })
+  handle("findOnGoodreads", async (value) => {
+    const file = bookshelf.findFile(Id.parse(value))
+    if (!file) return
+    await shell.openExternal(goodreadsSearchFor(nameOf(file))).catch(() => {
+      throw new Error("macOS could not open your browser.")
+    })
   })
 
   handle("sync", () => bookshelf.sync())

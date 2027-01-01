@@ -1,3 +1,4 @@
+import type { ComponentType } from "react"
 import {
   BookOpenIcon,
   FolderSearchIcon,
@@ -6,14 +7,14 @@ import {
   SendIcon,
   TextSearchIcon,
   Trash2Icon,
-  type LucideIcon,
 } from "lucide-react"
 import type { Book } from "@shared/domain"
 
 import type { BookAction, BookActions } from "@/lib/book-actions"
+import { GoodreadsIcon } from "@/components/goodreads-icon"
 
 export type BookCommand = {
-  icon: LucideIcon
+  icon: ComponentType
   label: string
   /** Null is what cannot be done now. */
   run: BookAction | null
@@ -63,6 +64,11 @@ export const commandsFor = (
     label: "Show in Finder",
     run: actions.showInFinder,
   }
+  const findOnGoodreads: BookCommand = {
+    icon: GoodreadsIcon,
+    label: "Find on Goodreads",
+    run: actions.findOnGoodreads,
+  }
   const trash: BookCommand = {
     icon: Trash2Icon,
     label: "Move to Trash…",
@@ -79,6 +85,7 @@ export const commandsFor = (
     ...(isInLibrary ? [search] : []),
     openInDefaultApp,
     showInFinder,
+    findOnGoodreads,
     ...(isInLibrary ? [trash] : []),
   ]
 }

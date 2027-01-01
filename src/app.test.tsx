@@ -193,6 +193,12 @@ describe("The selection", () => {
     )
     expect(api.showInFinder).toHaveBeenCalledWith(2)
 
+    fireEvent.contextMenu(book("Les"))
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Find on Goodreads" }),
+    )
+    expect(api.findOnGoodreads).toHaveBeenCalledExactlyOnceWith(2)
+
     fireEvent.contextMenu(book("Dune"))
     await user.click(
       await screen.findByRole("menuitem", { name: "Open in default app" }),
