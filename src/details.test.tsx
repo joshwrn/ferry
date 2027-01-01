@@ -143,6 +143,26 @@ describe("The panel", () => {
     }
     const isCut = (): boolean => field("Description").style.maxHeight !== ""
 
+    it("is measured again when the panel gets another width", async () => {
+      const resized: (() => void)[] = []
+      vi.stubGlobal(
+        "ResizeObserver",
+        class extends ResizeObserver {
+          public constructor(callback: ResizeObserverCallback) {
+            super(callback)
+            resized.push(() => callback([], this))
+          }
+        },
+      )
+      layOut(600)
+      await openDetails()
+      expect(isCut()).toBe(true)
+      layOut(20)
+      act(() => resized.forEach((callback) => callback()))
+      expect(isCut()).toBe(false)
+      vi.unstubAllGlobals()
+    })
+
     it("shows the start of it, and the rest when asked", async () => {
       layOut(600)
       const { user } = await openDetails()
@@ -209,6 +229,25 @@ describe("The panel", () => {
     expect(width()).toBe("280")
     await user.dblClick(edge())
     expect(width()).toBe("320")
+  })
+
+  it("follows the pointer that drags its edge, as far as it may go", async () => {
+    await openDetails()
+    const edge = screen.getByRole("separator", { name: "Width of the details" })
+    const dragTo = (clientX: number): string | null => {
+      fireEvent.pointerMove(edge, { clientX })
+      return edge.getAttribute("aria-valuenow")
+    }
+    expect(dragTo(window.innerWidth - 500)).toBe("320")
+
+    // jsdom never says that an element has the pointer.
+    const capture = vi
+      .spyOn(Element.prototype, "hasPointerCapture")
+      .mockReturnValue(true)
+    expect(dragTo(window.innerWidth - 500)).toBe("500")
+    expect(dragTo(0)).toBe("640")
+    expect(dragTo(window.innerWidth)).toBe("280")
+    capture.mockRestore()
   })
 
   it("follows the selection, and counts several books", async () => {

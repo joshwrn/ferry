@@ -202,7 +202,8 @@
   }
 }
 
-/* How far the fade of `fade-top` reaches. A property with a type can be animated. */
+/* How far the fade of `fade-top` reaches. Without the type given here the browser could not
+ * animate it, and the fade would jump in halfway. */
 @property --fade {
   syntax: "<length>";
   inherits: false;
