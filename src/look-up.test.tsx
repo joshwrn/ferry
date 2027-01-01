@@ -263,7 +263,7 @@ describe("Choosing another match", () => {
     { user }: Awaited<ReturnType<typeof open>>,
     name: RegExp,
   ): Promise<void> => {
-    await user.click(await screen.findByRole("button", { name: /other/ }))
+    await user.click(await screen.findByRole("button", { name: /editions/ }))
     await user.click(await screen.findByRole("menuitemradio", { name }))
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
   }
@@ -273,7 +273,7 @@ describe("Choosing another match", () => {
     main.api.lookUp.mockResolvedValue([FOUND, SECOND])
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
-    expect(screen.getByRole("button", { name: "1 other" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "2 editions" })).toBeVisible()
     await main.user.click(box("publisher"))
     await pick(main, /2007 · English · Knopf/)
 
@@ -366,7 +366,9 @@ describe("Choosing another match", () => {
     expect(screen.getByText("Searching…")).toBeVisible()
     await act(async () => others.resolve([SECOND, FOUND]))
 
-    expect(await screen.findByRole("button", { name: "1 other" })).toBeVisible()
+    expect(
+      await screen.findByRole("button", { name: "2 editions" }),
+    ).toBeVisible()
     expect(within(dialog()).getByText("Emma (Annotated)")).toBeVisible()
   })
 
@@ -385,7 +387,7 @@ describe("Choosing another match", () => {
     await new Promise((resolve) => setTimeout(resolve, 5))
     await act(async () => late.resolve([SECOND]))
 
-    await screen.findByRole("button", { name: "1 other" })
+    await screen.findByRole("button", { name: "2 editions" })
     expect(within(dialog()).getByText("Emma (Annotated)")).toBeVisible()
   })
 
@@ -423,7 +425,9 @@ describe("Choosing another match", () => {
     expect(screen.queryByText("No internet.")).toBeNull()
     main.api.lookUp.mockResolvedValue([FOUND, SECOND])
     await main.user.click(screen.getByRole("button", { name: "Search again" }))
-    expect(await screen.findByRole("button", { name: "1 other" })).toBeVisible()
+    expect(
+      await screen.findByRole("button", { name: "2 editions" }),
+    ).toBeVisible()
   })
 })
 

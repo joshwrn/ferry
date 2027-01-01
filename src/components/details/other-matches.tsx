@@ -53,8 +53,7 @@ export const OtherMatches = ({
         Searching…
       </span>
     )
-  const others = matches.length - 1
-  if (others < 1)
+  if (matches.length < 2)
     return (
       onRetry && (
         <Button variant="outline" size="xs" onClick={onRetry}>
@@ -68,7 +67,7 @@ export const OtherMatches = ({
       onOpenChangeComplete={(isOpen) => isOpen && shownItem.current?.focus()}
     >
       <DropdownMenuTrigger render={<Button variant="outline" size="xs" />}>
-        {others === 1 ? "1 other" : `${others} others`}
+        {matches.length} editions
         <ChevronDownIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-96 w-88">
