@@ -1,9 +1,5 @@
 import type { Book } from "@shared/domain"
 
-export const SORTS = ["author", "title", "added", "read"] as const
-
-export type Sort = (typeof SORTS)[number]
-
 const plain = (text: string): string =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
@@ -33,30 +29,25 @@ const { compare } = new Intl.Collator(undefined, {
 
 /** The last word of the first author. The sort name in an EPUB is too often wrong to be used. A book
  * without an author comes last. */
-const authorKey = ({ details }: Book): string =>
+const lastNameOf = ({ details }: Book): string =>
   details.authors[0]?.split(" ").at(-1) ?? "\uffff"
 
 const titleKey = ({ name }: Book): string => name.replace(/^(the|an?) /i, "")
 
-const byTitle = (a: Book, b: Book): number => compare(titleKey(a), titleKey(b))
+export const compareTitles = (a: Book, b: Book): number =>
+  compare(titleKey(a), titleKey(b))
 
-/** One author's books are together, and each series is in its order. */
-const byAuthor = (a: Book, b: Book): number =>
-  compare(authorKey(a), authorKey(b)) ||
-  compare(a.details.authors[0] ?? "", b.details.authors[0] ?? "") ||
-  compare(a.details.series?.name ?? "", b.details.series?.name ?? "") ||
-  (a.details.series?.number ?? 0) - (b.details.series?.number ?? 0) ||
-  byTitle(a, b)
+export const compareAuthors = (a: Book, b: Book): number =>
+  compare(lastNameOf(a), lastNameOf(b)) ||
+  compare(a.details.authors[0] ?? "", b.details.authors[0] ?? "")
 
-/** A book that was never read comes last. */
-const lastReadAt = ({ reading }: Book): number => reading?.lastReadAt ?? 0
-
-const COMPARE: Record<Sort, (a: Book, b: Book) => number> = {
-  author: byAuthor,
-  title: byTitle,
-  added: (a, b) => b.addedAt - a.addedAt || byTitle(a, b),
-  read: (a, b) => lastReadAt(b) - lastReadAt(a) || byTitle(a, b),
-}
-
-export const sortBooks = (books: Book[], sort: Sort): Book[] =>
-  books.toSorted(COMPARE[sort])
+/** One author's books are together, and each series is in its order. Books that are equal in another
+ * order stay in this one. */
+export const shelve = (books: Book[]): Book[] =>
+  books.toSorted(
+    (a, b) =>
+      compareAuthors(a, b) ||
+      compare(a.details.series?.name ?? "", b.details.series?.name ?? "") ||
+      (a.details.series?.number ?? 0) - (b.details.series?.number ?? 0) ||
+      compareTitles(a, b),
+  )

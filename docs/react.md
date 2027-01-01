@@ -4,6 +4,14 @@
 - Components with their own state should be put into separate files.
 - Large components that are conditionally rendered should always be put into separate files. Exception: tightly-coupled loader/preview subcomponents with no reuse candidates may remain co-located in the same file as their parent.
 
+### Tables
+- A table is TanStack Table V9 (`components/book-columns.tsx`), which ships its guides in
+  `node_modules/@tanstack/react-table/skills`. It gives the rows and the state, and the component draws
+  plain `<table>` elements.
+- Register only the features that the table uses.
+- Keep `features` and `columns` outside of the component, and give `data` the same array until it changes.
+  Another array at every render makes the table work everything out again.
+
 ## Keyboard
 
 ### A new shortcut

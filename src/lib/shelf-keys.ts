@@ -3,7 +3,8 @@ import type { Book } from "@shared/domain"
 
 import type { Selection } from "@/lib/selection"
 
-/** How many books a row of the grid holds now. The browser decides it from the width. */
+/** How many books a row of the grid holds now. The browser decides it from the width.
+ * The table has `none` here, which counts as one. */
 const columnsOf = (list: Element): number =>
   getComputedStyle(list).gridTemplateColumns.split(" ").length
 
