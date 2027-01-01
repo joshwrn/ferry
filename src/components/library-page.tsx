@@ -1,12 +1,13 @@
-import { useImperativeHandle, useRef, type ReactElement } from "react"
+import { useImperativeHandle, useMemo, useRef, type ReactElement } from "react"
 import { flushSync } from "react-dom"
 import { BookPlusIcon, SearchXIcon } from "lucide-react"
 import type { Activity, Shelf } from "@shared/domain"
 
 import { labelOf, progressOf } from "@/lib/activity"
-import { searchBooks, sortBooks, SORTS } from "@/lib/arrange"
+import { searchBooks, shelve } from "@/lib/arrange"
 import { useBookActions } from "@/lib/book-actions"
 import { commandsFor } from "@/lib/book-commands"
+import { nameOf, orderOf, sortingOf } from "@/lib/book-order"
 import type { Editor } from "@/lib/editor"
 import type { Filter } from "@/lib/filters"
 import { useFreshBooks } from "@/lib/fresh-books"
@@ -16,6 +17,7 @@ import { useActivity } from "@/lib/shelf"
 import { useShortcut } from "@/lib/shortcuts"
 import { useStoredChoice } from "@/lib/stored-choice"
 import { BlankPage } from "@/components/blank-page"
+import { useBookTable } from "@/components/book-columns"
 import { BookList, VIEWS } from "@/components/book-list"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { DetailsPanel } from "@/components/details/details-panel"
@@ -72,16 +74,19 @@ export const LibraryPage = ({
   onOpenSettings: () => void
 }): ReactElement => {
   const { books, kindle } = shelf
-  const [sort, setSort] = useStoredChoice("sort", SORTS, "author")
   const [view, setView] = useStoredChoice("view", VIEWS, "grid")
   const searchField = useRef<HTMLInputElement>(null)
   const activity = useActivity()
 
   const { query, filter } = search
-  const shown = sortBooks(
-    searchBooks(filter ? books.filter(filter.accepts) : books, query),
-    sort,
+  const found = useMemo(
+    () =>
+      shelve(searchBooks(filter ? books.filter(filter.accepts) : books, query)),
+    [books, filter, query],
   )
+  const table = useBookTable(found)
+  const shown = table.getRowModel().rows.map(({ original }) => original)
+  const order = orderOf(table.state.sorting)
   const selection = useSelection(shown)
   useImperativeHandle(editor.showBook, () => (id) => {
     flushSync(() => {
@@ -135,9 +140,10 @@ export const LibraryPage = ({
       )
     return (
       <BookList
+        table={table}
         books={shown}
         view={view}
-        arrangement={`${sort} ${filter?.label} ${query}`}
+        arrangement={`${nameOf(order)} ${filter?.label} ${query}`}
         selection={selection}
         freshIds={freshIds}
         onSettled={settle}
@@ -156,8 +162,9 @@ export const LibraryPage = ({
           query,
           onSearch: (next) => onSearch({ query: next, filter }),
           searchRef: searchField,
-          sort,
-          onSort: setSort,
+          order,
+          onSort: (sort) =>
+            table.setSorting(sortingOf({ sort, isReversed: false })),
           view,
           onView: setView,
           onAdd,

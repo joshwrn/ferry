@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { SORTS, type Sort } from "@/lib/arrange"
+import { SORTS, type Order, type Sort } from "@/lib/book-order"
 import { SHORTCUTS, type ShortcutId } from "@/lib/shortcuts"
 import type { View } from "@/components/book-list"
 import { ShortcutTooltip } from "@/components/shortcut-tooltip"
@@ -33,6 +33,14 @@ const SORT_LABELS: Record<Sort, string> = {
   title: "Title",
   added: "Recently added",
   read: "Recently read",
+}
+
+/** Only a click on the title of a column turns an order around. */
+const REVERSED_LABELS: Record<Sort, string> = {
+  author: "Author, Z to A",
+  title: "Title, Z to A",
+  added: "First added",
+  read: "Read longest ago",
 }
 
 const ToolbarButton = ({
@@ -64,7 +72,7 @@ export type ShelfTools = {
   query: string
   onSearch: (query: string) => void
   searchRef: Ref<HTMLInputElement>
-  sort: Sort
+  order: Order
   onSort: (sort: Sort) => void
   view: View
   onView: (view: View) => void
@@ -78,7 +86,7 @@ const ShelfToolbar = ({
   query,
   onSearch,
   searchRef,
-  sort,
+  order: { sort, isReversed },
   onSort,
   view,
   onView,
@@ -111,10 +119,13 @@ const ShelfToolbar = ({
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="ghost" />}>
           <ArrowUpDownIcon />
-          {SORT_LABELS[sort]}
+          {(isReversed ? REVERSED_LABELS : SORT_LABELS)[sort]}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuRadioGroup value={sort} onValueChange={onSort}>
+          <DropdownMenuRadioGroup
+            value={isReversed ? null : sort}
+            onValueChange={onSort}
+          >
             {SORTS.map((value) => (
               <DropdownMenuRadioItem key={value} value={value}>
                 {SORT_LABELS[value]}

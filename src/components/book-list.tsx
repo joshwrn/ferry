@@ -2,34 +2,28 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  type ComponentProps,
   type CSSProperties,
-  type MouseEvent,
+  type KeyboardEvent,
   type ReactElement,
 } from "react"
 import type { Book } from "@shared/domain"
 
 import type { BookCommand } from "@/lib/book-commands"
-import {
-  describeStatus,
-  describeTimes,
-  progressText,
-} from "@/lib/describe-reading"
+import { describeStatus, describeTimes } from "@/lib/describe-reading"
 import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
 import { useLiveRef } from "@/lib/use-live-ref"
 import { cn } from "@/lib/utils"
+import type { BookTableModel } from "@/components/book-columns"
 import { BookCover } from "@/components/book-cover"
-import { BookMarks, marksOf } from "@/components/book-marks"
+import { marksOf } from "@/components/book-marks"
 import { BookMenu } from "@/components/book-menu"
+import { BookTable } from "@/components/book-table"
 
 export const VIEWS = ["grid", "list"] as const
 
 export type View = (typeof VIEWS)[number]
-
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
-
-const seriesOf = ({ details }: Book): string =>
-  details.series ? `${details.series.name} ${details.series.number}` : ""
 
 const GridBook = ({
   book,
@@ -62,52 +56,6 @@ const GridBook = ({
   </>
 )
 
-/** The columns of the list. When the list is narrow the series and the date give way, and then the
- * author. */
-const LIST_COLUMNS =
-  "grid grid-cols-[2rem_minmax(0,1fr)_4.75rem_3.25rem] items-center gap-x-4 px-3 @md:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_4.75rem_3.25rem] @2xl:grid-cols-[2rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)_6.5rem_4.75rem_3.25rem]"
-
-const ListBook = ({ book }: { book: Book }): ReactElement => (
-  <>
-    <BookCover book={book} isSmall />
-    <span
-      dir="auto"
-      title={book.name}
-      className="truncate text-left font-medium"
-    >
-      {book.name}
-    </span>
-    <span className="hidden truncate text-muted-foreground @md:block">
-      {book.details.authors.join(", ")}
-    </span>
-    <span className="hidden truncate text-muted-foreground @2xl:block">
-      {seriesOf(book)}
-    </span>
-    <span className="hidden text-right text-muted-foreground tabular-nums @2xl:block">
-      {DATE.format(book.addedAt)}
-    </span>
-    <span className="text-right text-muted-foreground tabular-nums">
-      {book.reading && progressText(book.reading)}
-    </span>
-    <BookMarks book={book} className="justify-end" />
-  </>
-)
-
-const ListHeader = (): ReactElement => (
-  <div
-    aria-hidden="true"
-    className={cn(LIST_COLUMNS, "pb-2 text-xs text-muted-foreground")}
-  >
-    <span />
-    <span>Title</span>
-    <span className="hidden @md:block">Author</span>
-    <span className="hidden @2xl:block">Series</span>
-    <span className="hidden text-right @2xl:block">Added</span>
-    <span className="text-right">Read</span>
-    <span />
-  </div>
-)
-
 /** The last of many new books should not have to wait for all the others. */
 const MAX_STAGGER = 12
 
@@ -115,74 +63,22 @@ const arrivalStyle = (arrival: number): CSSProperties => ({
   "--stagger": `${Math.min(arrival, MAX_STAGGER) * 40}ms`,
 })
 
-/** One book, which a click selects. */
-const BookOption = ({
-  book,
-  view,
-  isSelected,
-  isTabStop,
-  arrival,
-  onPress,
-  onOpen,
-  onSettled,
-}: {
-  book: Book
-  view: View
-  isSelected: boolean
-  isTabStop: boolean
-  /** Its place among the books that have just come in, or null for one that was here. */
-  arrival: number | null
-  onPress: (event: MouseEvent) => void
-  onOpen: () => void
-  onSettled: () => void
-}): ReactElement => {
-  const isNew = arrival !== null
-  const row = cn(
-    LIST_COLUMNS,
-    "rounded-lg py-1.5 text-sm",
-    isSelected ? "bg-foreground/10" : "hover:bg-foreground/5",
-  )
-
-  return (
-    <div
-      role="option"
-      aria-selected={isSelected}
-      // A screen reader does not go inside an option, so the marks and the reading are said here.
-      aria-label={[
-        book.name,
-        ...book.details.authors,
-        ...marksOf(book).map(({ label }) => label),
-        book.reading && describeStatus(book.reading),
-        book.reading && describeTimes(book.reading),
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      tabIndex={isTabStop ? 0 : -1}
-      data-book={book.id}
-      onClick={onPress}
-      onDoubleClick={onOpen}
-      onAnimationEnd={isNew ? onSettled : undefined}
-      style={isNew ? arrivalStyle(arrival) : undefined}
-      className={cn(
-        // Room for the focus ring, and for the fade at the top.
-        "scroll-mt-4 scroll-mb-3",
-        view === "grid"
-          ? "flex flex-col gap-2.5 rounded-md outline-offset-4"
-          : row,
-        isNew && "animate-materialize",
-      )}
-    >
-      {view === "grid" ? (
-        <GridBook book={book} isSelected={isSelected} />
-      ) : (
-        <ListBook book={book} />
-      )}
-    </div>
-  )
-}
+/** A screen reader does not go inside an option, and reads a row by its name. So the marks and the reading
+ * are said here. */
+const labelOf = (book: Book): string =>
+  [
+    book.name,
+    ...book.details.authors,
+    ...marksOf(book).map(({ label }) => label),
+    book.reading && describeStatus(book.reading),
+    book.reading && describeTimes(book.reading),
+  ]
+    .filter(Boolean)
+    .join(", ")
 
 /** The books, as covers or as a list. */
 export const BookList = ({
+  table,
   books,
   view,
   arrangement,
@@ -194,6 +90,8 @@ export const BookList = ({
   onOpen,
   onTrash,
 }: {
+  table: BookTableModel
+  /** Those of the table, in its order. */
   books: Book[]
   view: View
   /** Names the search and the order. Another one starts at the top. */
@@ -222,7 +120,7 @@ export const BookList = ({
   const hasNew = firstNewId !== undefined
 
   const scrollToBook = (id: number | null | undefined): void => {
-    const book = list.current?.querySelector(`[data-book="${id}"]`)
+    const book = scroller.current?.querySelector(`[data-book="${id}"]`)
     // Chromium answers with a promise, and an effect must not return one.
     void book?.scrollIntoView({ block: "nearest" })
   }
@@ -265,6 +163,30 @@ export const BookList = ({
     if (hasNew) scrollToBook(firstNewId)
   }, [hasNew])
 
+  const propsOf = (
+    book: Book,
+  ): ComponentProps<"div"> & ComponentProps<"tr"> => {
+    const arrival = arrivals.get(book.id)
+    const isNew = arrival !== undefined
+    return {
+      "aria-selected": selection.has(book.id),
+      "aria-label": labelOf(book),
+      tabIndex: book.id === tabStop ? 0 : -1,
+      onClick: (event) => selection.press(book.id, event),
+      onDoubleClick: onOpen,
+      onAnimationEnd: isNew ? () => onSettled(book.id) : undefined,
+      style: isNew ? arrivalStyle(arrival) : undefined,
+      className: cn(
+        // Room for the focus ring, and for the fade at the top.
+        "scroll-mt-4 scroll-mb-3",
+        isNew && "animate-materialize",
+      ),
+    }
+  }
+
+  const pressKey = (event: KeyboardEvent<HTMLElement>): void =>
+    pressShelfKey(event, books, selection, { onOpen, onTrash })
+
   return (
     <BookMenu commands={commands}>
       <div
@@ -282,36 +204,36 @@ export const BookList = ({
           else event.stopPropagation()
         }}
       >
-        {view === "list" && <ListHeader />}
-        <div
-          ref={list}
-          role="listbox"
-          aria-label="Books"
-          aria-multiselectable="true"
-          onKeyDown={(event) =>
-            pressShelfKey(event, books, selection, { onOpen, onTrash })
-          }
-          className={cn(
-            "grid",
-            view === "grid"
-              ? "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-7"
-              : "grid-cols-1",
-          )}
-        >
-          {books.map((book) => (
-            <BookOption
-              key={book.id}
-              book={book}
-              view={view}
-              isSelected={selection.has(book.id)}
-              isTabStop={book.id === tabStop}
-              arrival={arrivals.get(book.id) ?? null}
-              onPress={(event) => selection.press(book.id, event)}
-              onOpen={onOpen}
-              onSettled={() => onSettled(book.id)}
-            />
-          ))}
-        </div>
+        {view === "list" ? (
+          <BookTable table={table} propsOf={propsOf} onKeyDown={pressKey} />
+        ) : (
+          <div
+            ref={list}
+            role="listbox"
+            aria-label="Books"
+            aria-multiselectable="true"
+            onKeyDown={pressKey}
+            className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-7"
+          >
+            {books.map((book) => {
+              const { className, ...props } = propsOf(book)
+              return (
+                <div
+                  key={book.id}
+                  role="option"
+                  data-book={book.id}
+                  {...props}
+                  className={cn(
+                    "flex flex-col gap-2.5 rounded-md outline-offset-4",
+                    className,
+                  )}
+                >
+                  <GridBook book={book} isSelected={selection.has(book.id)} />
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
     </BookMenu>
   )
