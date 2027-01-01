@@ -5,30 +5,9 @@ import {
 } from "@tanstack/react-query"
 import { COVER_SITES, type Book, type FoundCover } from "@shared/domain"
 
-/** What several searches for the same thing have found so far. */
-export type Search<TResult> = {
-  results: TResult[]
-  isFetching: boolean
-  /** Null while one of them has found something, or still can. */
-  error: Error | null
-  retry: () => void
-}
+import { combineSearches, type Search } from "@/lib/search"
 
-/** What came first stays first, so that nothing moves away from under the pointer. */
-const inOrderOfArrival = (
-  sites: UseQueryResult<FoundCover[]>[],
-): Search<FoundCover> => ({
-  results: sites
-    .toSorted((a, b) => a.dataUpdatedAt - b.dataUpdatedAt)
-    .flatMap(({ data }) => data ?? []),
-  isFetching: sites.some(({ isFetching }) => isFetching),
-  error: sites.every(({ isError }) => isError)
-    ? (sites[0]?.error ?? null)
-    : null,
-  retry: () => {
-    for (const site of sites) if (site.isError) void site.refetch()
-  },
-})
+const combineCovers = combineSearches(({ address }: FoundCover) => address)
 
 /** Searches for covers of a book on the internet. */
 export const useFoundCovers = (book: Book): Search<FoundCover> =>
@@ -46,7 +25,7 @@ export const useFoundCovers = (book: Book): Search<FoundCover> =>
       // Each time the user asks is a new search.
       gcTime: 0,
     })),
-    combine: inOrderOfArrival,
+    combine: combineCovers,
   })
 
 const dataAddressOf = (picture: Uint8Array): Promise<string> =>

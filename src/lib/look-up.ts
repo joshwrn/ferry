@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useQueries, type UseQueryResult } from "@tanstack/react-query"
+import { useQueries } from "@tanstack/react-query"
 import {
   LOOK_UP_WAYS,
   type Book,
@@ -12,8 +12,8 @@ import {
   type Changes,
   type DetailsValues,
 } from "@/lib/details-values"
-import type { Search } from "@/lib/found-covers"
 import { languageName } from "@/lib/languages"
+import { combineSearches, type Search } from "@/lib/search"
 
 type Field = {
   label: string
@@ -65,7 +65,7 @@ const compare = (now: DetailsValues, found: DetailsValues): Finding[] =>
     values: Object.fromEntries(names.map((name) => [name, found[name]])),
   })).filter(({ now, found }) => found !== "" && found !== now)
 
-/** An edition that a search found. */
+/** One edition that a search found, as the dialog shows it. */
 export type Match = {
   id: string
   title: string
@@ -92,24 +92,7 @@ const readMatch = (now: DetailsValues, found: FoundDetails): Match => {
   }
 }
 
-/** The match by the ISBN goes first, whenever it comes. */
-const withoutDoubles = (ways: UseQueryResult<Match[]>[]): Search<Match> => {
-  const matches = ways.flatMap(({ data }) => data ?? [])
-  return {
-    results: matches.filter(
-      ({ id }, index) =>
-        matches.findIndex((match) => match.id === id) === index,
-    ),
-    isFetching: ways.some(({ isFetching }) => isFetching),
-    error:
-      matches.length === 0
-        ? (ways.find(({ isError }) => isError)?.error ?? null)
-        : null,
-    retry: () => {
-      for (const way of ways) if (way.isError) void way.refetch()
-    },
-  }
-}
+const combineMatches = combineSearches(({ id }: Match) => id)
 
 /** Searches for a book on the internet. */
 export const useMatches = (book: Book): Search<Match> =>
@@ -125,7 +108,7 @@ export const useMatches = (book: Book): Search<Match> =>
       // Each time the user asks is a new search.
       gcTime: 0,
     })),
-    combine: withoutDoubles,
+    combine: combineMatches,
   })
 
 /** Whether a search found a book with another title by somebody else. */

@@ -25,6 +25,9 @@ function DropdownMenuContent({
   >) {
   return (
     <MenuPrimitive.Portal>
+      {/* The one that the menu makes by itself is below a dialog, which would take the click that closes the
+          menu. */}
+      <MenuPrimitive.Backdrop className="fixed inset-0 z-50" />
       <MenuPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}

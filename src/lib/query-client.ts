@@ -11,7 +11,14 @@ export const createQueryClient = (): QueryClient =>
       onError: (error) => toast.add({ type: "error", title: reasonOf(error) }),
     }),
     defaultOptions: {
-      queries: { staleTime: Infinity, retry: false, networkMode: "always" },
+      queries: {
+        staleTime: Infinity,
+        retry: false,
+        networkMode: "always",
+        // A search that failed would otherwise ask the internet again by itself.
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+      },
       mutations: { networkMode: "always" },
     },
   })

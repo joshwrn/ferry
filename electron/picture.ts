@@ -11,9 +11,9 @@ const PROTOCOLS = ["https:", "http:", "data:"]
 /** The second is what a website says of a file that it knows nothing about. */
 const PICTURE_TYPE = /^(image\/|(application|binary)\/octet-stream)/
 
-/** The picture that says "image not available", which Google gives for a book without a cover. calibre knows
- * it by these too. */
-const NO_COVERS = [
+/** The MD5 of each picture that says "image not available", which Google gives for a book without a cover.
+ * calibre has the same list. */
+const NO_COVER_HASHES = [
   "0de4383ebad0adad5eeb8975cd796657",
   "a64fa89d7ebc97075c1d363fc5fea71f",
 ]
@@ -48,7 +48,7 @@ export const downloadPicture = async (
     chunks.push(chunk)
   }
   const picture = Buffer.concat(chunks)
-  if (NO_COVERS.includes(createHash("md5").update(picture).digest("hex")))
+  if (NO_COVER_HASHES.includes(createHash("md5").update(picture).digest("hex")))
     throw new Error("The website has no cover of this book.")
   return picture
 }

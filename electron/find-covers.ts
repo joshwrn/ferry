@@ -139,8 +139,14 @@ const askOpenLibrary = async (
 
 const SITES: Record<
   CoverSite,
-  (query: CoverQuery, ask: Ask) => Promise<FoundCover[]>
-> = { appleBooks: askApple, openLibrary: askOpenLibrary }
+  {
+    name: string
+    search: (query: CoverQuery, ask: Ask) => Promise<FoundCover[]>
+  }
+> = {
+  appleBooks: { name: "Apple Books", search: askApple },
+  openLibrary: { name: "Open Library", search: askOpenLibrary },
+}
 
 /** Searches one website for covers of a book. */
 export const findCovers = async (
@@ -158,10 +164,11 @@ export const findCovers = async (
     return response.json()
   }
   const query = { title, authors: withoutUnknown(authors) }
-  const covers = await SITES[site](query, ask).catch((error: unknown) => {
+  const { name, search } = SITES[site]
+  const covers = await search(query, ask).catch((error: unknown) => {
     console.error(error)
     throw new Error(
-      "Apple Books and Open Library do not answer. Check your internet connection, or try again later.",
+      `${name} does not answer. Check your internet connection, or try again later.`,
     )
   })
   return withoutDoubles(covers).slice(0, MAX_PER_SITE)

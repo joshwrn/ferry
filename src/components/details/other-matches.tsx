@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react"
+import { useRef, useState, type ReactElement } from "react"
 import { ChevronDownIcon, Loader2Icon } from "lucide-react"
 
 import type { Match } from "@/lib/look-up"
@@ -26,33 +26,47 @@ const MatchCover = ({ cover }: Pick<Match, "cover">): ReactElement => {
   )
 }
 
-/** The other editions that a search found, to take the details from one of them. */
+/** A menu of the matches, to take the details from another one. */
 export const OtherMatches = ({
   matches,
   shown,
   isSearching,
+  onRetry,
   onShow,
 }: {
   matches: Match[]
   shown: Match
   /** More of them can still come. */
   isSearching: boolean
+  /** Searches again. Null when nothing failed. */
+  onRetry: (() => void) | null
   onShow: (id: string) => void
 }): ReactElement | null => {
+  const shownItem = useRef<HTMLDivElement>(null)
   if (isSearching)
     return (
       <span
         role="status"
-        className="flex h-6 items-center gap-1.5 font-normal text-muted-foreground"
+        className="flex h-6 items-center gap-1.5 font-normal whitespace-nowrap text-muted-foreground"
       >
-        <Loader2Icon aria-hidden className="size-3 animate-spin" />
-        Searching for others…
+        <Loader2Icon aria-hidden className="size-3 shrink-0 animate-spin" />
+        Searching…
       </span>
     )
   const others = matches.length - 1
-  if (others < 1) return null
+  if (others < 1)
+    return (
+      onRetry && (
+        <Button variant="outline" size="xs" onClick={onRetry}>
+          Search again
+        </Button>
+      )
+    )
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      // It would open at the top, far from the one that is shown.
+      onOpenChangeComplete={(isOpen) => isOpen && shownItem.current?.focus()}
+    >
       <DropdownMenuTrigger render={<Button variant="outline" size="xs" />}>
         {others === 1 ? "1 other" : `${others} others`}
         <ChevronDownIcon />
@@ -62,6 +76,7 @@ export const OtherMatches = ({
           {matches.map(({ id, title, authors, edition, cover }) => (
             <DropdownMenuRadioItem
               key={id}
+              ref={id === shown.id ? shownItem : undefined}
               value={id}
               label={title}
               closeOnClick

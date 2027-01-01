@@ -107,8 +107,10 @@ const FoundTile = ({
   </Tile>
 )
 
-/** Three rows, with the cover that the book has. */
-const MIN_TILES = 12
+const TILES_PER_ROW = 4
+
+/** With the cover that the book has. */
+const MIN_TILES = 3 * TILES_PER_ROW
 
 /** The cover that the book has, and those that a search found. */
 export const CoverChoice = ({
@@ -160,7 +162,7 @@ export const CoverChoice = ({
       ))}
       {isSearching &&
         Array.from(
-          { length: Math.max(4, MIN_TILES - 1 - options.length) },
+          { length: Math.max(TILES_PER_ROW, MIN_TILES - 1 - options.length) },
           (_, index) => (
             <Skeleton
               key={index}

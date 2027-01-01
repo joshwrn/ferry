@@ -18,5 +18,6 @@ The words this app uses, in the code and on the screen.
 | Status | Reading, On hold, Finished or Abandoned, as KOReader has it. The app never works it out from the progress. A book that was never opened has none. |
 | Details | What the EPUB says about the book: title, authors, series and so on. Not "metadata" on the screen. |
 | Look up | Searches the internet for the details of one book, and for covers. It opens on the best match, and the user can pick another. The user ticks what to take and chooses a cover, and one button saves it. |
+| Match | One edition that Look up found on the internet. Not the "Other edition" that a Sync leaves alone. |
 | Fill in | The same for several books, without asking. It takes only a missing description and missing tags, and only from a sure match. |
 | Sync | Sends every missing or changed book to the Kindle. It never deletes one. |

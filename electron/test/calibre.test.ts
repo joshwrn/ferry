@@ -326,6 +326,54 @@ describe("A search", () => {
   })
 })
 
+describe("The two ways to look up a book", () => {
+  const openWith = async (identifier: string) => {
+    await makeEpub(
+      {
+        metadata: `<dc:title>A</dc:title>${identifier}`,
+        files: { "OEBPS/one.xhtml": "A" },
+      },
+      at("Books/A.epub"),
+    )
+    const settings = new SettingsStore(at("data"))
+    settings.set({ libraryFolder: at("Books") })
+    const shelf = new Bookshelf({
+      settings,
+      dataFolder: at("data"),
+      onShelfChanged: () => {},
+      onActivity: () => {},
+      keepCover: async () => {},
+      home: at("home"),
+      volumes: at("Volumes"),
+      ...fakeCalibre(
+        `printf '%s\\n' "$@" | tail -n 1 > "${at("asked")}"\n${found("<dc:title>A</dc:title>")}`,
+      ),
+    })
+    const { books } = await shelf.getShelf()
+    return { shelf, id: books[0]?.id ?? 0 }
+  }
+
+  it("send the ISBN only to search by it", async () => {
+    const { shelf, id } = await openWith(
+      "<dc:identifier>urn:isbn:9780143107712</dc:identifier>",
+    )
+    await shelf.lookUp(id, "isbn")
+    expect(JSON.parse(readFileSync(at("asked"), "utf8"))).toMatchObject({
+      identifiers: { isbn: "9780143107712" },
+    })
+    await shelf.lookUp(id, "title")
+    expect(JSON.parse(readFileSync(at("asked"), "utf8"))).toMatchObject({
+      identifiers: {},
+    })
+  })
+
+  it("search by no ISBN when there is none", async () => {
+    const { shelf, id } = await openWith("")
+    expect(await shelf.lookUp(id, "isbn")).toEqual([])
+    expect(existsSync(at("asked"))).toBe(false)
+  })
+})
+
 const details = (parts: Partial<EditableDetails>): EditableDetails => ({
   title: "Emma",
   authors: ["Jane Austen"],

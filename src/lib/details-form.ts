@@ -52,13 +52,19 @@ export const useDetailsForm = (
 
   const update = useMutation({
     mutationKey: SAVE_KEY,
-    /** Without names, every field must be right. */
+    /** With names, it checks and saves only those fields. */
     mutationFn: async (names?: (keyof Changes)[]): Promise<boolean> => {
       if (!(await form.trigger(names, { shouldFocus: true }))) return false
-      const sent = form.getValues()
+      const changes = Object.entries(findChanges()).filter(
+        ([name]) => !names || names.includes(name as keyof Changes),
+      )
+      const sent: Changes = Object.fromEntries(changes)
       try {
-        const updated = await editor.save(book, changesBetween(saved, sent))
-        const typedSince = changesBetween(sent, form.getValues())
+        const updated = await editor.save(book, sent)
+        const typedSince = changesBetween(
+          { ...saved, ...sent },
+          form.getValues(),
+        )
         startFrom(valuesOf(updated ?? book))
         type(typedSince)
         return true
@@ -69,12 +75,14 @@ export const useDetailsForm = (
     },
   })
 
-  const saveTaken = useLiveRef(async (): Promise<void> => {
-    const changes = findChanges()
-    // What the book already lacked is no reason to keep the rest out of it.
-    if (!isEmpty(changes))
-      await update.mutateAsync(Object.keys(changes) as (keyof Changes)[])
-  })
+  /** Not what the user has typed while the picture came, which is theirs to save. A book that has no author
+   * can also get a new cover this way. */
+  const saveTaken = useLiveRef(
+    async (names: (keyof Changes)[]): Promise<void> => {
+      const changes = findChanges()
+      if (names.some((name) => name in changes)) await update.mutateAsync(names)
+    },
+  )
   const take = useMutation({
     mutationKey: SAVE_KEY,
     mutationFn: async ({
@@ -88,8 +96,10 @@ export const useDetailsForm = (
       // One that cannot be had says so at the cover, and the details are still saved.
       if (picture && book.coverType)
         await newCover.make(picture, book.coverType)
+      const names = Object.keys(changes) as (keyof Changes)[]
       // Leaving has saved the details, and then the cover.
-      if (!hasLeft.current) await saveTaken.current()
+      if (!hasLeft.current)
+        await saveTaken.current(picture ? [...names, "cover"] : names)
     },
   })
 
@@ -133,7 +143,7 @@ export const useDetailsForm = (
       takeBack,
       take: (changes, picture) => take.mutate({ changes, picture }),
     },
-    isSaving: update.isPending || take.isPending,
+    isSaving: update.isPending,
     newCover,
   }
 }

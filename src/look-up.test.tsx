@@ -313,7 +313,15 @@ describe("Choosing another match", () => {
 
     const [now, first] = within(dialog()).getAllByRole("radio")
     expect(now).toBeChecked()
-    expect(first).toHaveAccessibleName("Cover 1, from Google")
+    await main.user.click(first as HTMLElement)
+    await main.user.click(
+      within(dialog()).getByRole("button", { name: /^Use/ }),
+    )
+    await waitFor(() =>
+      expect(main.api.downloadPicture).toHaveBeenLastCalledWith(
+        SECOND.cover?.address,
+      ),
+    )
   })
 
   it("can pick from others when the first has nothing new", async () => {
@@ -355,11 +363,49 @@ describe("Choosing another match", () => {
     )
     await startFromMenu(main, /^Look up details/)
     await screen.findByText("Emma (Annotated)")
-    expect(screen.getByText("Searching for others…")).toBeVisible()
+    expect(screen.getByText("Searching…")).toBeVisible()
     await act(async () => others.resolve([SECOND, FOUND]))
 
     expect(await screen.findByRole("button", { name: "1 other" })).toBeVisible()
     expect(within(dialog()).getByText("Emma (Annotated)")).toBeVisible()
+  })
+
+  it("does not change what is shown when the one with the same ISBN comes last", async () => {
+    const main = await open({
+      books: [{ ...EMMA, details: { ...EMMA.details, isbn: "1" } }, DUNE],
+    })
+    const late = Promise.withResolvers<FoundDetails[]>()
+    main.api.lookUp.mockImplementation(async (_id, way) =>
+      way === "title" ? [FOUND] : late.promise,
+    )
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    await main.user.click(box("publisher"))
+    // So that the second one is later.
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await act(async () => late.resolve([SECOND]))
+
+    await screen.findByRole("button", { name: "1 other" })
+    expect(within(dialog()).getByText("Emma (Annotated)")).toBeVisible()
+  })
+
+  it("keeps a picked cover while the details come from another one", async () => {
+    const main = await open({ books: [{ ...EMMA, coverKey: "k" }, DUNE] })
+    main.api.lookUp.mockResolvedValue([FOUND, SECOND])
+    await startFromMenu(main, /^Look up details/)
+    await main.user.click(
+      await within(dialog()).findByRole("radio", { name: /from Google$/ }),
+    )
+    await pick(main, /Knopf/)
+    await main.user.click(
+      within(dialog()).getByRole("button", { name: /^Use cover and/ }),
+    )
+
+    await waitFor(() =>
+      expect(main.api.downloadPicture).toHaveBeenLastCalledWith(
+        FOUND.cover?.address,
+      ),
+    )
   })
 
   it("is no error when only the search for others fails", async () => {
@@ -373,10 +419,11 @@ describe("Choosing another match", () => {
     await startFromMenu(main, /^Look up details/)
 
     expect(await screen.findByText("Emma (Annotated)")).toBeVisible()
-    await waitFor(() =>
-      expect(screen.queryByText("Searching for others…")).toBeNull(),
-    )
+    await waitFor(() => expect(screen.queryByText("Searching…")).toBeNull())
     expect(screen.queryByText("No internet.")).toBeNull()
+    main.api.lookUp.mockResolvedValue([FOUND, SECOND])
+    await main.user.click(screen.getByRole("button", { name: "Search again" }))
+    expect(await screen.findByRole("button", { name: "1 other" })).toBeVisible()
   })
 })
 
@@ -556,6 +603,57 @@ describe("Choosing a cover", () => {
         cover: new Uint8Array([0, 1, 2]),
       }),
     )
+  })
+
+  it("does not save what is typed while it is downloaded", async () => {
+    const main = await openCovers()
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    await main.user.click(
+      await within(dialog()).findByRole("radio", { name: /^Cover 3,/ }),
+    )
+    const picture = Promise.withResolvers<Uint8Array>()
+    main.api.downloadPicture.mockReturnValue(picture.promise)
+    await use(main)
+    const title = screen.getByRole("textbox", { name: "Title" })
+    await main.user.clear(title)
+    await act(async () => picture.resolve(new Uint8Array([7])))
+
+    await waitFor(() => expect(main.api.updateBook).toHaveBeenCalledOnce())
+    const [, edit] = main.api.updateBook.mock.calls[0] ?? []
+    expect(edit?.details).toMatchObject({ year: "2018" })
+    expect(edit?.details).not.toHaveProperty("title")
+    expect(edit?.cover).not.toBeNull()
+    expect(title).toHaveValue("")
+  })
+
+  it("can be dropped while it is downloaded", async () => {
+    const main = await openCovers()
+    await startFromMenu(main, /^Look up details/)
+    await screen.findByText("Emma (Annotated)")
+    await main.user.click(
+      await within(dialog()).findByRole("radio", { name: /^Cover 3,/ }),
+    )
+    const picture = Promise.withResolvers<Uint8Array>()
+    main.api.downloadPicture.mockReturnValue(picture.promise)
+    await use(main)
+    await main.user.click(screen.getByRole("button", { name: "Revert" }))
+    await act(async () => picture.resolve(new Uint8Array([7])))
+
+    expect(main.api.updateBook).not.toHaveBeenCalled()
+  })
+
+  it("says why when one site fails and the other has none", async () => {
+    const main = await open()
+    main.api.lookUp.mockResolvedValue([])
+    main.api.findCovers.mockImplementation(async (_id, site) => {
+      if (site === "openLibrary") return []
+      throw new Error("No answer.")
+    })
+    await startFromMenu(main, /^Look up details/)
+
+    expect(await screen.findByText("No answer.")).toBeVisible()
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible()
   })
 
   it("does not keep the details out of the book when it cannot be downloaded", async () => {

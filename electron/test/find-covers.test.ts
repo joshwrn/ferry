@@ -85,7 +85,7 @@ describe("Searching for covers", () => {
 
   it.each(COVER_SITES)("fails when %s does not answer", async (site) => {
     vi.spyOn(console, "error").mockImplementationOnce(() => {})
-    await expect(addresses(site, {})).rejects.toThrow("do not answer")
+    await expect(addresses(site, {})).rejects.toThrow("does not answer")
   })
 
   it("sends nothing else of the book", async () => {

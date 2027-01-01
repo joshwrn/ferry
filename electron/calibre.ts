@@ -17,8 +17,8 @@ const TWEAKS = JSON.stringify({
 
 const NOTHING_FOUND = "No results found"
 
-/** What `fetch-ebook-metadata` does, but for every match and not only the first. calibre then also gets no
- * cover, which the page gets by its address. */
+/** What `fetch-ebook-metadata` does, but for every match and not only the first. It gives the address of each
+ * cover, and not the picture. */
 const SEARCH = `
 import json, sys
 from io import BytesIO
@@ -35,11 +35,15 @@ matches = identify(create_log(log), Event(), timeout=30, **json.loads(sys.argv[-
 if not matches:
     sys.exit(log.getvalue().decode("utf-8", "replace") + "\\n${NOTHING_FOUND}")
 google = next(p for p in metadata_plugins(["identify"]) if p.name == "Google")
-print(json.dumps([{
-    "id": match.identifiers["google"],
-    "opf": metadata_to_opf(match).decode("utf-8"),
-    "cover": google.get_cached_cover_url(match.identifiers),
-} for match in matches]))
+answer = []
+# calibre runs this inside a function, where a comprehension of a Python before 3.12 does not see these names.
+for match in matches:
+    answer.append({
+        "id": match.identifiers["google"],
+        "opf": metadata_to_opf(match).decode("utf-8"),
+        "cover": google.get_cached_cover_url(match.identifiers),
+    })
+print(json.dumps(answer))
 `
 
 const Matches = z.array(
@@ -104,6 +108,7 @@ const readMatch = ({
             preview: cover,
             // The largest that Google has.
             address: `${cover}&zoom=0`,
+            // The dialog leaves out the cover of a match that seems to be another book.
             isSure: true,
           },
   }

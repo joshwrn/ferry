@@ -1,4 +1,4 @@
-import { useState, type ReactElement, type ReactNode } from "react"
+import { useRef, useState, type ReactElement, type ReactNode } from "react"
 import {
   ArrowRightIcon,
   CircleCheckIcon,
@@ -7,8 +7,9 @@ import {
   TriangleAlertIcon,
   type LucideIcon,
 } from "lucide-react"
-import type { Book, FoundCover } from "@shared/domain"
+import type { Book } from "@shared/domain"
 
+import { useCoverPick } from "@/lib/cover-pick"
 import type { Changes } from "@/lib/details-values"
 import type { Picture } from "@/lib/fit-cover"
 import { useFoundCovers } from "@/lib/found-covers"
@@ -28,14 +29,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-const textForUse = (details: number, hasCover: boolean): string => {
+const textForTaking = (details: number, hasCover: boolean): string => {
   const some = details === 1 ? "1 detail" : `${details} details`
-  if (!hasCover) return details === 0 ? "Use details" : `Use ${some}`
-  return details === 0 ? "Use cover" : `Use cover and ${some}`
+  if (details === 0) return hasCover ? "Use cover" : "Use"
+  return hasCover ? `Use cover and ${some}` : `Use ${some}`
 }
 
 const COLUMNS =
-  "grid grid-cols-[6.5rem_minmax(0,1fr)_1rem_minmax(0,1fr)] gap-x-2"
+  "grid grid-cols-[6.5rem_minmax(0,1fr)_1rem_minmax(0,1.3fr)] gap-x-2 lg:grid-cols-[6.5rem_minmax(0,1fr)_1rem_minmax(0,1fr)]"
 
 const Value = ({
   value,
@@ -117,7 +118,7 @@ const Message = ({
       className={cn("mb-4 size-6 text-muted-foreground", iconClassName)}
       strokeWidth={1.5}
     />
-    <p className="text-balance select-text">{text}</p>
+    <p className="max-w-full text-balance wrap-anywhere select-text">{text}</p>
     {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
   </div>
 )
@@ -134,49 +135,29 @@ const LookUpContent = ({
 }): ReactElement => {
   const matches = useMatches(book)
   const foundCovers = useFoundCovers(book)
-  // Undefined is the first one.
-  const [pickedMatch, setPickedMatch] = useState<string>()
+  const scroller = useRef<HTMLDivElement>(null)
+  // Undefined shows the first one.
+  const [pickedMatchId, setPickedMatchId] = useState<string>()
   const [choices, setChoices] = useState<Record<string, boolean>>({})
-  // Undefined until the user picks. Null keeps the cover that the book has.
-  const [pickedCover, setPickedCover] = useState<FoundCover | null>()
-  const [brokenCovers, setBrokenCovers] = useState<ReadonlySet<string>>(
-    new Set(),
-  )
   const match =
-    matches.results.find(({ id }) => id === pickedMatch) ?? matches.results[0]
+    matches.results.find(({ id }) => id === pickedMatchId) ?? matches.results[0]
   const findings = match?.findings ?? []
   // Nobody picks another book by accident.
-  const isOther = pickedMatch === undefined && isOtherBook(findings)
+  const isOther = pickedMatchId === undefined && isOtherBook(findings)
   // What the book has already was chosen by somebody, and what a search finds is often another edition.
   const isTaken = ({ label, now }: Finding): boolean =>
     choices[label] ?? (now === "" && !isOther)
   const taken = findings.filter(isTaken)
 
-  const matchCovers =
-    match?.cover && book.coverType && !isOther ? [match.cover] : []
-  const covers = (
-    pickedMatch === undefined
-      ? // In front, it would push the others away from under the pointer when it comes.
-        [...foundCovers.results, ...matchCovers]
-      : [...matchCovers, ...foundCovers.results]
-  ).filter(({ address }) => !brokenCovers.has(address))
-  const firstCover = book.coverKey
-    ? null
-    : (covers.find(({ isSure }) => isSure) ?? null)
-  const chosenCover =
-    pickedCover === undefined || (pickedCover && !covers.includes(pickedCover))
-      ? firstCover
-      : pickedCover
-  const useText =
-    findings.length === 0
-      ? "Use cover"
-      : textForUse(taken.length, chosenCover !== null)
+  const { covers, chosen, pick, dropBroken } = useCoverPick(book, {
+    found: foundCovers.results,
+    ofMatch: match && book.coverType && !isOther ? match.cover : null,
+    isMatchPicked: pickedMatchId !== undefined,
+  })
   const hasChoices =
     findings.length > 0 || covers.length > 0 || matches.results.length > 1
 
-  const failed = [matches, foundCovers].filter(
-    ({ error, isFetching }) => error && !isFetching,
-  )
+  const failed = [matches, foundCovers].filter(({ error }) => error)
 
   const renderCovers = (): ReactNode => {
     if (!book.coverType) return null
@@ -189,11 +170,9 @@ const LookUpContent = ({
           book={book}
           options={covers}
           isSearching={isSearching}
-          chosen={chosenCover}
-          onChoose={setPickedCover}
-          onBroken={({ address }) =>
-            setBrokenCovers((broken) => new Set(broken).add(address))
-          }
+          chosen={chosen}
+          onChoose={pick}
+          onBroken={dropBroken}
         />
       )
     if (foundCovers.error)
@@ -244,12 +223,18 @@ const LookUpContent = ({
             In the book now
           </span>
           <span className="col-start-4 flex items-center justify-between gap-2 pl-3">
-            <span aria-hidden>Found online</span>
+            <span aria-hidden className="whitespace-nowrap">
+              Found online
+            </span>
             <OtherMatches
               matches={matches.results}
               shown={match}
               isSearching={matches.isFetching}
-              onShow={setPickedMatch}
+              onRetry={matches.hasFailed ? matches.retry : null}
+              onShow={(id) => {
+                setPickedMatchId(id)
+                if (scroller.current) scroller.current.scrollTop = 0
+              }}
             />
           </span>
         </div>
@@ -293,10 +278,11 @@ const LookUpContent = ({
       <div className="-mx-4 -mb-4 grid min-h-0 grid-cols-[12rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-6 border-t border-border/60 px-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3 overflow-y-clip pt-4 pb-4">
           <p className="text-xs font-medium">Cover</p>
-          <ChosenCover book={book} chosen={chosenCover} />
+          <ChosenCover book={book} chosen={chosen} />
           {renderCovers()}
         </div>
         <div
+          ref={scroller}
           // Without the scroll padding, the keyboard could reach a checkbox that the header covers.
           className="-mr-4 -ml-2 min-h-0 scroll-pt-14 scroll-pb-8 overflow-y-auto [mask-image:linear-gradient(to_top,transparent,black_1.5rem)] pr-4 pb-6 pl-2"
         >
@@ -319,17 +305,17 @@ const LookUpContent = ({
         )}
         {hasChoices && (
           <Button
-            disabled={taken.length === 0 && !chosenCover}
+            disabled={taken.length === 0 && !chosen}
             onClick={() => {
               onTake(
                 Object.assign({}, ...taken.map(({ values }) => values)),
                 // The small one is better than nothing.
-                chosenCover && [chosenCover.address, chosenCover.preview],
+                chosen && [chosen.address, chosen.preview],
               )
               onClose()
             }}
           >
-            {useText}
+            {textForTaking(taken.length, chosen !== null)}
           </Button>
         )}
       </DialogFooter>
@@ -352,7 +338,8 @@ export const LookUpDialog = ({
   <Dialog open={isOpen} onOpenChange={onClose}>
     <DialogContent
       showCloseButton={false}
-      className="flex max-h-[min(calc(100vh-2rem),50rem)] flex-col sm:max-w-[min(64rem,calc(100%-2rem))]"
+      // A fixed height, or it would change with each match, and the buttons with it.
+      className="flex h-[min(calc(100vh-2rem),50rem)] flex-col sm:max-w-[min(64rem,calc(100%-2rem))]"
     >
       {book && <LookUpContent book={book} onTake={onTake} onClose={onClose} />}
     </DialogContent>
