@@ -29,13 +29,15 @@ const book = (title: string, author = "Ann Other", text = title) =>
     files: { "OEBPS/one.xhtml": text },
   })
 
+const NO_CALIBRE = { isInstalled: false, convert: async () => {} }
+
 const placesOf = (shelf: Library): string[] =>
   shelf.files.map((file) => path.relative(shelf.folder, file.path))
 
 beforeEach(() => {
   root = temporaryFolder()
   mkdirSync(at("Books"))
-  library = new Library(at("Books"))
+  library = new Library(at("Books"), NO_CALIBRE)
 })
 
 describe("Adding books", () => {
@@ -53,6 +55,7 @@ describe("Adding books", () => {
       alreadyThere: 0,
       unreadable: [],
       unsupported: [],
+      needCalibre: [],
     })
   })
 
@@ -104,7 +107,7 @@ describe("Adding books", () => {
 
     expect(result.added).toBe(1)
     expect(result.alreadyThere).toBe(1)
-    expect(result.unsupported).toEqual(["only.mobi"])
+    expect(result.needCalibre).toEqual(["only.mobi"])
     expect(list()).toEqual(before)
   })
 
@@ -170,13 +173,28 @@ describe("Adding books", () => {
   it("does not go on in a new folder when the Library goes away", async () => {
     const sources = [await book("A"), await book("B"), await book("C")]
     await expect(
-      library.add(
-        sources,
-        (done) => done === 1 && renameSync(at("Books"), at("Moved")),
-      ),
+      library.add(sources, {
+        onProgress: (done) => {
+          if (done === 1) renameSync(at("Books"), at("Moved"))
+        },
+      }),
     ).rejects.toThrow()
 
     expect(existsSync(at("Books"))).toBe(false)
+  })
+
+  it("stops between two books", async () => {
+    const stopping = new AbortController()
+    const sources = [await book("A"), await book("B"), await book("C")]
+    const result = await library.add(sources, {
+      onProgress: (done) => {
+        if (done === 1) stopping.abort()
+      },
+      signal: stopping.signal,
+    })
+
+    expect(result).toMatchObject({ added: 2, unreadable: [] })
+    expect(library.files).toHaveLength(2)
   })
 
   it("does not make a Library that is gone", async () => {

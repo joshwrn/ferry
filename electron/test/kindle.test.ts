@@ -227,7 +227,7 @@ describe("Sync", () => {
   it("stops between two books", async () => {
     for (const title of ["A", "B", "C"]) await put(`Books/${title}.epub`, title)
     const shelf: Bookshelf = openShelf({
-      onActivity: (activity) => activity?.done === 1 && shelf.stopSending(),
+      onActivity: (activity) => activity?.done === 1 && shelf.stop("send"),
     })
 
     expect((await shelf.sync()).sent).toBe(2)
@@ -240,7 +240,7 @@ describe("Sync", () => {
     const shelf: Bookshelf = openShelf({
       onActivity: (activity) => {
         if (activity?.done !== 0 || later.length > 0) return
-        shelf.stopSending()
+        shelf.stop("send")
         later.push(shelf.sendToKindle([]))
       },
     })
@@ -251,7 +251,10 @@ describe("Sync", () => {
 
   it("sends nothing when there is too little room", async () => {
     await put(`Books/A.epub`, "A")
-    const library = new Library(at("Books"))
+    const library = new Library(at("Books"), {
+      isInstalled: false,
+      convert: async () => {},
+    })
     await library.scan()
     const [book] = library.files
     const kindle = new Kindle(at(KINDLE), at("data", "kindle.json"))
@@ -298,7 +301,7 @@ describe("Sync", () => {
     await shelf.getShelf()
     void shelf.scan()
     const sync = shelf.sync()
-    shelf.stopSending()
+    shelf.stop("send")
 
     expect((await sync).sent).toBe(0)
     expect((await shelf.sync()).sent).toBe(1)

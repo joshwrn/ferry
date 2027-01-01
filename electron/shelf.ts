@@ -1,7 +1,5 @@
-import path from "node:path"
-
-import type { Book, Details, KindleStatus, Shelf } from "../shared/domain.ts"
-import type { BookFile } from "./book-files.ts"
+import type { Book, Details, Shelf } from "../shared/domain.ts"
+import { nameOf, type BookFile } from "./book-files.ts"
 import type { Pair } from "./pairs.ts"
 
 const NO_DETAILS: Details = {
@@ -16,16 +14,13 @@ const NO_DETAILS: Details = {
   isbn: null,
 }
 
-const toBook = (
-  state: Pair["state"],
-  { id, path: file, addedAt, epub, problem }: BookFile,
-): Book => {
-  const details = epub?.details ?? NO_DETAILS
+const toBook = (state: Pair["state"], file: BookFile): Book => {
+  const { id, addedAt, epub, problem } = file
   return {
     id,
     state,
-    name: details.title ?? path.parse(file).name,
-    details,
+    name: nameOf(file),
+    details: epub?.details ?? NO_DETAILS,
     coverKey: epub?.hasCover ? epub.contentsKey : null,
     coverType: epub?.coverType ?? null,
     addedAt,
@@ -38,10 +33,8 @@ const toBook = (
  * Mac. */
 export const buildShelf = (
   pairs: Pair[],
-  library: Pick<Shelf, "libraryFolder" | "libraryProblem">,
-  kindle: KindleStatus,
+  rest: Omit<Shelf, "books">,
 ): Shelf => ({
-  ...library,
-  kindle,
+  ...rest,
   books: pairs.map((pair) => toBook(pair.state, pair.library ?? pair.kindle)),
 })

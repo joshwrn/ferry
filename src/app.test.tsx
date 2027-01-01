@@ -110,10 +110,9 @@ describe("The books", () => {
     const { tellActivity } = await open(makeShelf())
     await act(async () =>
       tellActivity({
-        label: "Adding books",
+        task: "add",
         done: 11,
         total: 94,
-        canStop: false,
       }),
     )
 
@@ -216,7 +215,8 @@ describe("Dropping files", () => {
       added: 1,
       alreadyThere: 1,
       unreadable: ["bad.epub"],
-      unsupported: [],
+      unsupported: ["paper.pdf"],
+      needCalibre: ["old.mobi"],
     })
     const file = new File(["x"], "a.epub")
     await act(async () => drop(["Files"], [file]))
@@ -225,7 +225,7 @@ describe("Dropping files", () => {
     expect(await screen.findByText("Added 1 book")).toBeInTheDocument()
     expect(
       screen.getByText(
-        "1 book already in your Library. Could not read “bad.epub”.",
+        "1 book already in your Library. Could not read “bad.epub”. Cannot add “paper.pdf”. Converting needs calibre on this Mac: “old.mobi”.",
       ),
     ).toBeInTheDocument()
   })
@@ -239,6 +239,7 @@ describe("Dropping files", () => {
       alreadyThere: 0,
       unreadable: [],
       unsupported: [],
+      needCalibre: [],
     })
     await act(async () => drop(["Files"], [new File([], "a.epub")]))
 
@@ -335,11 +336,9 @@ describe("The Kindle", () => {
 
   it("can be told to stop, and says when it went away", async () => {
     const { api, user, tellActivity } = await open(withStates())
-    act(() =>
-      tellActivity({ label: "Sending", done: 1, total: 5, canStop: true }),
-    )
+    act(() => tellActivity({ task: "send", done: 1, total: 5 }))
     await user.click(button(/^Stop/))
-    expect(api.stopSending).toHaveBeenCalledOnce()
+    expect(api.stop).toHaveBeenCalledExactlyOnceWith("send")
 
     act(() => tellActivity(null))
     api.sync.mockResolvedValue({ sent: 1, failed: [], isCutOff: true })
@@ -384,13 +383,11 @@ describe("The Kindle", () => {
     await user.dblClick(sync)
     expect(sync).toHaveTextContent("Stop")
     expect(api.sync).toHaveBeenCalledOnce()
-    expect(api.stopSending).not.toHaveBeenCalled()
+    expect(api.stop).not.toHaveBeenCalled()
 
-    act(() =>
-      tellActivity({ label: "Syncing", done: 0, total: 2, canStop: true }),
-    )
+    act(() => tellActivity({ task: "send", done: 0, total: 2 }))
     await user.keyboard("{Enter}")
-    expect(api.stopSending).toHaveBeenCalledOnce()
+    expect(api.stop).toHaveBeenCalledOnce()
     expect(sync).toHaveTextContent("Stopping…")
     expect(sync).toHaveFocus()
   })

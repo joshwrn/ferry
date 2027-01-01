@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils"
 import { LanguageField } from "@/components/details/language-field"
 import { TextField } from "@/components/details/text-field"
 
+export const MORE_NAMES = ["publisher", "language", "year", "tags"] as const
+
 /** The details that are not often needed, which the user can leave closed. */
 export const MoreFields = ({
   book,
@@ -19,7 +21,7 @@ export const MoreFields = ({
   book: Book
   control: Control<DetailsValues>
   isReadOnly: boolean
-  /** One of the fields is not right. */
+  /** One of the fields has changed, such as by a look-up. */
   mustShow: boolean
 }): ReactElement => {
   const [more, setMore] = useStoredChoice("more", ["closed", "open"], "closed")

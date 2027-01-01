@@ -5,6 +5,7 @@ import path from "node:path"
 import type { SendResult } from "../shared/domain.ts"
 import {
   assertUnchanged,
+  nameOf,
   nextId,
   scanBooks,
   type BookFile,
@@ -166,9 +167,7 @@ export class Kindle {
           break
         }
         console.error(error)
-        result.failed.push(
-          book.epub?.details.title ?? path.parse(book.path).name,
-        )
+        result.failed.push(nameOf(book))
       }
     }
     // The Kindle can be away now, and then no scan writes down what it got.

@@ -12,17 +12,20 @@ export const describeAdd = ({
   alreadyThere,
   unreadable,
   unsupported,
+  needCalibre,
 }: AddResult): { title: string; description: string } | null => {
   const notes = [
     alreadyThere > 0 && `${countBooks(alreadyThere)} already in your Library.`,
     unreadable.length > 0 && `Could not read ${listNames(unreadable)}.`,
-    unsupported.length > 0 && `Not an EPUB: ${listNames(unsupported)}.`,
+    unsupported.length > 0 && `Cannot add ${listNames(unsupported)}.`,
+    needCalibre.length > 0 &&
+      `Converting needs calibre on this Mac: ${listNames(needCalibre)}.`,
   ].filter((note) => note !== false)
 
   if (notes.length === 0) {
     return added > 0
       ? null
-      : { title: "No books added", description: "There are no EPUBs in it." }
+      : { title: "No books added", description: "There are no books in it." }
   }
   return {
     title: added > 0 ? `Added ${countBooks(added)}` : "No books added",

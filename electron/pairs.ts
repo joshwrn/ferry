@@ -1,4 +1,5 @@
 import type { BookFile } from "./book-files.ts"
+import type { Epub } from "./epub/index.ts"
 import { canonical } from "./files.ts"
 
 /** A book on the Mac with its copy on the Kindle, or one of the two alone. */
@@ -16,7 +17,7 @@ export type Pair =
   | { state: "onlyOnKindle"; library: null; kindle: BookFile }
 
 /** The full title and the first author. A book without a title has no name to be known by. */
-const nameKey = ({ epub }: BookFile): string | null => {
+export const nameKey = (epub: Epub | null): string | null => {
   const title = epub?.details.title
   return title ? canonical(`${title}\n${epub.details.authors[0] ?? ""}`) : null
 }
@@ -28,7 +29,7 @@ const RULES: {
 }[] = [
   { state: "synced", keyOf: ({ epub }) => epub?.contentsKey ?? null },
   { state: "changed", keyOf: ({ epub }) => epub?.textKey ?? null },
-  { state: "otherEdition", keyOf: nameKey },
+  { state: "otherEdition", keyOf: ({ epub }) => nameKey(epub) },
 ]
 
 /** Pairs each book on the Mac with at most one on the Kindle. `onKindle` is null when no Kindle was
