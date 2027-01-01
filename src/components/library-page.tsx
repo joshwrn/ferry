@@ -195,7 +195,7 @@ export const LibraryPage = ({
       />
       <div
         className="flex min-h-0 flex-1"
-        // Only the place of a panel that is still sliding in. A click there would take the keyboard from the
+        // Only the place of a panel that is still sliding in or out. A click there would take the keyboard from the
         // book.
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) event.preventDefault()

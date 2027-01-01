@@ -44,7 +44,8 @@ export const DetailsForm = ({
     if (!isSaving) handle.discard()
     return true
   }
-  useImperativeHandle(editor.form, () => ({
+  // A form that slides out has been left, and nobody may save it again or put an edit back in it.
+  useImperativeHandle(editor.isOpen ? editor.form : null, () => ({
     ...handle,
     // At once, and not later as `setFocus` does, which would take the keyboard from a dialog that opens
     // after it.

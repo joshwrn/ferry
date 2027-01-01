@@ -117,6 +117,7 @@ export const BookList = ({
   onTrash: (() => void) | null
 }): ReactElement => {
   const scroller = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const arrivals = new Map(
     books
@@ -132,6 +133,8 @@ export const BookList = ({
     const book = scroller.current?.querySelector(`[data-book="${id}"]`)
     // Chromium answers with a promise, and an effect must not return one.
     void book?.scrollIntoView({ block: "nearest" })
+    // While the panel slides out, the books are wider than their place, and this scrolls sideways too.
+    if (scroller.current) scroller.current.scrollLeft = 0
   }
 
   // An edit in the panel can give the selected book another place.
@@ -145,22 +148,18 @@ export const BookList = ({
     lastCurrent.current = selection.current
     const hasPanelMoved = wasBesidePanel.current !== isBesidePanel
     wasBesidePanel.current = isBesidePanel
-    if (
-      hasPanelMoved &&
-      grid.current &&
-      panel.current &&
+    if (hasPanelMoved && content.current && panel.current)
       settleBooks({
-        grid: grid.current,
+        content: content.current,
         panel: panel.current,
         isOpening: isBesidePanel,
-        selected: grid.current.querySelector(
+        selected: content.current.querySelector(
           `[data-book="${selection.current}"]`,
         ),
       })
-    )
-      return
-    // Not for a book that was selected just now. A click would move the books under the pointer.
-    if (isSameBook) scrollToBook(selection.current)
+    // Not for a book that was selected just now, which a click would move under the pointer. But the panel can
+    // push that book out of view.
+    if (isSameBook || hasPanelMoved) scrollToBook(selection.current)
   }, [selection.current, view, isBesidePanel, place])
 
   const current = useLiveRef(selection.current)
@@ -225,7 +224,7 @@ export const BookList = ({
     <BookMenu commands={commands}>
       <div
         ref={scroller}
-        className="fade-top @container min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-8"
+        className="fade-top min-h-0 flex-1 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto px-6 pt-2 pb-8"
         // The first click of a double click can move the book away. The second would then hit an empty place,
         // and take the selection and the keyboard from the book.
         onMouseDown={(event) => {
@@ -244,36 +243,38 @@ export const BookList = ({
           else event.stopPropagation()
         }}
       >
-        {view === "list" ? (
-          <BookTable table={table} propsOf={propsOf} onKeyDown={pressKey} />
-        ) : (
-          <div
-            ref={grid}
-            role="listbox"
-            aria-label="Books"
-            aria-multiselectable="true"
-            onKeyDown={pressKey}
-            className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-7"
-          >
-            {books.map((book) => {
-              const { className, ...props } = propsOf(book)
-              return (
-                <div
-                  key={book.id}
-                  role="option"
-                  data-book={book.id}
-                  {...props}
-                  className={cn(
-                    "flex flex-col gap-2.5 rounded-md outline-offset-4",
-                    className,
-                  )}
-                >
-                  <GridBook book={book} isSelected={selection.has(book.id)} />
-                </div>
-              )
-            })}
-          </div>
-        )}
+        <div ref={content} className="@container">
+          {view === "list" ? (
+            <BookTable table={table} propsOf={propsOf} onKeyDown={pressKey} />
+          ) : (
+            <div
+              ref={grid}
+              role="listbox"
+              aria-label="Books"
+              aria-multiselectable="true"
+              onKeyDown={pressKey}
+              className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-7"
+            >
+              {books.map((book) => {
+                const { className, ...props } = propsOf(book)
+                return (
+                  <div
+                    key={book.id}
+                    role="option"
+                    data-book={book.id}
+                    {...props}
+                    className={cn(
+                      "flex flex-col gap-2.5 rounded-md outline-offset-4",
+                      className,
+                    )}
+                  >
+                    <GridBook book={book} isSelected={selection.has(book.id)} />
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </BookMenu>
   )

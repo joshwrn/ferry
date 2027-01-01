@@ -26,5 +26,5 @@ export const useSlideOut = (
     }
   }, [isOpen, element])
 
-  return isOpen || isThere
+  return isThere
 }

@@ -320,7 +320,7 @@ body[data-scrim-open] .drag-region {
     animation: fade-in 0.12s ease both;
   }
   .slide-panel {
-    transition: none;
+    transition: pointer-events 0s 0.35s allow-discrete;
   }
   @keyframes fade-in {
     from {

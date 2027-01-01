@@ -17,10 +17,10 @@ import { useNewCover, type NewCover } from "@/lib/new-cover"
 import { reasonOf } from "@/lib/reason"
 import { useLiveRef } from "@/lib/use-live-ref"
 
-/** The form for the details of one book. Leaving the book saves what has changed. */
+/** The form for the details of one book. Leaving the book or closing the panel saves what has changed. */
 export const useDetailsForm = (
   book: Book,
-  editor: Pick<Editor, "save" | "saveAfterLeaving" | "takeUnsaved">,
+  editor: Pick<Editor, "isOpen" | "save" | "saveAfterLeaving" | "takeUnsaved">,
 ): {
   form: UseFormReturn<DetailsValues>
   handle: Omit<DetailsHandle, "focus" | "escape">
@@ -82,14 +82,18 @@ export const useDetailsForm = (
     const changes = findChanges()
     if (!isEmpty(changes)) editor.saveAfterLeaving(book, changes)
   })
+  const { isOpen } = editor
   useEffect(() => {
+    // The form is still on the page while the panel slides out. A save at the end of that would come too late
+    // for a Sync.
+    if (!isOpen) return
     hasLeft.current = false
     arrive.current()
     return () => {
       hasLeft.current = true
       leave.current()
     }
-  }, [arrive, leave])
+  }, [isOpen, arrive, leave])
 
   return {
     form,

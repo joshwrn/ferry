@@ -151,27 +151,71 @@ describe("The panel", () => {
     expect(field("Title")).toHaveValue("Dune")
   })
 
-  it("stays until it has slid out, and is out of reach", async () => {
-    const { user } = await openDetails()
-    const slide = Promise.withResolvers<void>()
-    const details = panel()
-    const slider = details.parentElement
+  describe("while it slides", () => {
     // jsdom has no animations.
-    Element.prototype.getAnimations = function () {
-      return this === slider
-        ? [{ finished: slide.promise } as unknown as Animation]
-        : []
+    const slide = (): { end: () => Promise<void> } => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      const slider = panel().parentElement
+      Element.prototype.getAnimations = function () {
+        return this === slider
+          ? [
+              {
+                finished: promise,
+                transitionProperty: "--panel-shown",
+              } as unknown as Animation,
+            ]
+          : []
+      }
+      return { end: async () => act(async () => resolve()) }
     }
-    await user.keyboard("{Meta>}i{/Meta}")
-    expect(details).toBeInTheDocument()
-    expect(slider).toHaveAttribute("inert")
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, "getAnimations")
+    })
+    const widthOfBooks = (): string | undefined =>
+      screen.getByRole("listbox").parentElement?.style.width
 
-    await user.keyboard("{Meta>}i{/Meta}")
-    expect(slider).not.toHaveAttribute("inert")
-    await user.keyboard("{Meta>}i{/Meta}")
-    await act(async () => slide.resolve())
-    expect(details).not.toBeInTheDocument()
-    Reflect.deleteProperty(Element.prototype, "getAnimations")
+    it("stays until it is out, and is out of reach", async () => {
+      const { user } = await openDetails()
+      const details = panel()
+      const { end } = slide()
+      await user.keyboard("{Meta>}i{/Meta}")
+      expect(details).toBeInTheDocument()
+      expect(details.parentElement).toHaveAttribute("inert")
+      expect(widthOfBooks()).not.toBe("")
+
+      await user.keyboard("{Meta>}i{/Meta}")
+      expect(details.parentElement).not.toHaveAttribute("inert")
+      await user.keyboard("{Meta>}i{/Meta}")
+      await end()
+      expect(details).not.toBeInTheDocument()
+      expect(widthOfBooks()).toBe("")
+    })
+
+    it("has saved the edit already, once, and a Sync waits for that", async () => {
+      const { api, user } = await openDetails(
+        "Dune",
+        shelfWith({ ...DUNE, state: "missing" }, EMMA),
+      )
+      await user.type(field("Title"), " II")
+      const { end } = slide()
+      await user.keyboard("{Meta>}i{/Meta}")
+      expect(api.updateBook).toHaveBeenCalledOnce()
+      await user.keyboard("{Meta>}{Shift>}s{/Shift}{/Meta}")
+      await end()
+      await waitFor(() => expect(api.sync).toHaveBeenCalledOnce())
+      expect(api.updateBook).toHaveBeenCalledOnce()
+    })
+
+    it("starts with what was saved when it turns back", async () => {
+      const { api, user } = await openDetails()
+      await user.type(field("Title"), " II")
+      slide()
+      await user.keyboard("{Meta>}i{/Meta}")
+      await user.keyboard("{Meta>}i{/Meta}")
+      await waitFor(() => expect(field("Title")).toHaveValue("Dune II"))
+      expect(button(/^Save/)).toBeNull()
+      expect(api.updateBook).toHaveBeenCalledOnce()
+    })
   })
 
   it("shows every detail as plain text", async () => {
@@ -275,7 +319,9 @@ describe("The panel", () => {
     act(() => edge().focus())
     await user.keyboard("{ArrowLeft}{ArrowLeft}")
     expect(width()).toBe("360")
-    expect(panel().style.width).toContain("360px")
+    expect(
+      panel().parentElement?.style.getPropertyValue("--panel-width"),
+    ).toContain("360px")
 
     await user.keyboard("{Meta>}i{/Meta}")
     await user.keyboard("{Meta>}i{/Meta}")

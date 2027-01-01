@@ -1,4 +1,4 @@
-import type { ReactElement } from "react"
+import { useState, type ReactElement } from "react"
 import type { Book } from "@shared/domain"
 
 import type { BookCommand } from "@/lib/book-commands"
@@ -65,7 +65,12 @@ export const DetailsPanel = ({
   editor: Editor
 }): ReactElement => {
   const { width, cssWidth, resize, reset } = usePanelWidth()
-  const isThere = useSlideOut(editor.isOpen, editor.panel)
+  const { isOpen } = editor
+  const isThere = useSlideOut(isOpen, editor.panel)
+  // A panel that closes has saved its form, so one that turns back halfway needs a new form.
+  const [visit, setVisit] = useState({ isOpen, count: 0 })
+  if (visit.isOpen !== isOpen)
+    setVisit({ isOpen, count: visit.count + Number(isOpen) })
   const renderContent = (): ReactElement => {
     const [book, second] = books
     if (!book)
@@ -77,7 +82,11 @@ export const DetailsPanel = ({
     if (second) return <SeveralBooks books={books} commands={commands} />
     if (book.problem) return <UnreadableBook book={book} commands={commands} />
     return (
-      <DetailsForm key={book.id} book={book} editor={editor}>
+      <DetailsForm
+        key={`${book.id} ${visit.count}`}
+        book={book}
+        editor={editor}
+      >
         <BookSummary book={book} />
         <CommandButtons commands={commands} />
       </DetailsForm>
@@ -88,7 +97,7 @@ export const DetailsPanel = ({
     // It is on the page while the panel is closed too, so that it has a width to slide from.
     <div
       ref={editor.panel}
-      inert={!editor.isOpen}
+      inert={!isOpen}
       style={{ "--panel-width": cssWidth }}
       className="slide-panel"
     >
@@ -100,8 +109,7 @@ export const DetailsPanel = ({
             event.preventDefault()
             editor.close()
           }}
-          style={{ width: cssWidth }}
-          className="relative flex h-full flex-col border-l border-border/60"
+          className="relative flex h-full w-(--panel-width) flex-col border-l border-border/60"
         >
           <ResizeHandle width={width} onResize={resize} onReset={reset} />
           {renderContent()}

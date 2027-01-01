@@ -144,7 +144,10 @@ export const useEditor = (shelf: Shelf | undefined): Editor => {
     const hasKeyboard = panel.current?.contains(document.activeElement)
     flushSync(() => setOpen(false))
     if (hasKeyboard)
-      document.querySelector<HTMLElement>('[data-book][tabindex="0"]')?.focus()
+      document
+        .querySelector<HTMLElement>('[data-book][tabindex="0"]')
+        // The page has just scrolled to it. The focus would also scroll sideways, to where the panel still is.
+        ?.focus({ preventScroll: true })
   }
 
   return {
