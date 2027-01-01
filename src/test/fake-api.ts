@@ -8,6 +8,7 @@ export const makeBook = (
   details: Partial<Details> = {},
 ): Book => ({
   id,
+  state: "unknown",
   name,
   details: {
     title: name,
@@ -30,6 +31,15 @@ export const makeBook = (
 export const makeShelf = (shelf: Partial<Shelf> = {}): Shelf => ({
   libraryFolder: "~/Books",
   libraryProblem: null,
+  kindle: {
+    folder: null,
+    isConnected: false,
+    problem: null,
+    canEject: false,
+    lastSeenAt: null,
+    freeSpace: null,
+    foundFolder: null,
+  },
   books: [],
   ...shelf,
 })
@@ -40,6 +50,8 @@ const NOTHING_ADDED = {
   unreadable: [],
   unsupported: [],
 }
+
+const NOTHING_SENT = { sent: 0, failed: [], isCutOff: false }
 
 /** Puts a main process in `window.api` that a test can change and ask. */
 export const installFakeApi = (
@@ -63,13 +75,20 @@ export const installFakeApi = (
       offer: { path: "~/Books", problem: null },
       hasCalibreLibrary: true,
     })),
-    chooseLibraryFolder: vi.fn(async () => null),
-    acceptLibraryFolder: vi.fn(async () => {}),
+    chooseFolder: vi.fn(async () => null),
+    acceptFolder: vi.fn(async () => {}),
+    acceptFoundKindle: vi.fn(async () => {}),
     addFromCalibre: vi.fn(async () => NOTHING_ADDED),
     chooseBooks: vi.fn(async () => null),
     addDropped: vi.fn(async () => NOTHING_ADDED),
     trashBooks: vi.fn(async () => {}),
     showInFinder: vi.fn(async () => {}),
+    sync: vi.fn(async () => NOTHING_SENT),
+    sendToKindle: vi.fn(async () => NOTHING_SENT),
+    replaceOnKindle: vi.fn(async () => NOTHING_SENT),
+    stopSending: vi.fn(async () => {}),
+    addFromKindle: vi.fn(async () => NOTHING_ADDED),
+    ejectKindle: vi.fn(async () => {}),
     onShelfChanged: vi.fn((listener) => {
       shelfListeners.add(listener)
       return () => shelfListeners.delete(listener)

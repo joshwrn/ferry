@@ -113,19 +113,22 @@ const start = async (): Promise<void> => {
   const settings = new SettingsStore(app.getPath("userData"))
   nativeTheme.themeSource = settings.get("theme")
   Menu.setApplicationMenu(buildMenu())
-  const bookshelf = new Bookshelf(settings, {
+  const dataFolder = app.getPath("userData")
+  const covers = new Covers(path.join(dataFolder, "covers"), (key) =>
+    bookshelf.findCoverFile(key),
+  )
+  const bookshelf: Bookshelf = new Bookshelf({
+    settings,
+    dataFolder,
     onShelfChanged: () => tellPage("onShelfChanged"),
     onActivity: (activity) => tellPage("onActivity", activity),
+    keepCover: (key) => covers.thumbnail(key),
   })
-  serveCovers(
-    new Covers(path.join(app.getPath("userData"), "covers"), (key) =>
-      bookshelf.findCoverFile(key),
-    ),
-  )
+  serveCovers(covers)
   registerIpc(settings, bookshelf)
   createWindow(settings)
 
-  // The watcher does not see a disk that comes back while the app is behind another one.
+  // No watcher looks at the Kindle folder, and the user can have changed it in Finder.
   app.on("browser-window-focus", () => void bookshelf.scan())
 
   app.on("second-instance", () => showWindow(settings))

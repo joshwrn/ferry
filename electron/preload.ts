@@ -19,8 +19,9 @@ const api: Api = {
 
   getShelf: () => ipcRenderer.invoke(CHANNELS.getShelf),
   getSetup: () => ipcRenderer.invoke(CHANNELS.getSetup),
-  chooseLibraryFolder: () => ipcRenderer.invoke(CHANNELS.chooseLibraryFolder),
-  acceptLibraryFolder: () => ipcRenderer.invoke(CHANNELS.acceptLibraryFolder),
+  chooseFolder: (side) => ipcRenderer.invoke(CHANNELS.chooseFolder, side),
+  acceptFolder: (side) => ipcRenderer.invoke(CHANNELS.acceptFolder, side),
+  acceptFoundKindle: () => ipcRenderer.invoke(CHANNELS.acceptFoundKindle),
   addFromCalibre: () => ipcRenderer.invoke(CHANNELS.addFromCalibre),
   chooseBooks: () => ipcRenderer.invoke(CHANNELS.chooseBooks),
   // Only a file that the user dropped has a path. One that the page made has none. `Array.from`, because
@@ -34,6 +35,13 @@ const api: Api = {
     ),
   trashBooks: (ids) => ipcRenderer.invoke(CHANNELS.trashBooks, ids),
   showInFinder: (id) => ipcRenderer.invoke(CHANNELS.showInFinder, id),
+
+  sync: () => ipcRenderer.invoke(CHANNELS.sync),
+  sendToKindle: (ids) => ipcRenderer.invoke(CHANNELS.sendToKindle, ids),
+  replaceOnKindle: (id) => ipcRenderer.invoke(CHANNELS.replaceOnKindle, id),
+  stopSending: () => ipcRenderer.invoke(CHANNELS.stopSending),
+  addFromKindle: (ids) => ipcRenderer.invoke(CHANNELS.addFromKindle, ids),
+  ejectKindle: () => ipcRenderer.invoke(CHANNELS.ejectKindle),
 
   onShelfChanged: listenTo("onShelfChanged"),
   onActivity: listenTo("onActivity"),

@@ -19,12 +19,15 @@ window.addEventListener(
   true,
 )
 
-/** A tooltip with the name and the keys of a shortcut, around the button that does the same. */
+/** A tooltip with the name and the keys of a shortcut, around the button that does the same. A `reason`
+ * takes their place while the button is off. */
 export const ShortcutTooltip = ({
   id,
+  reason = null,
   children,
 }: {
   id: ShortcutId
+  reason?: string | null
   children: ReactElement<Record<string, unknown>>
 }): ReactElement => {
   const { label, keys } = SHORTCUTS[id]
@@ -38,8 +41,12 @@ export const ShortcutTooltip = ({
     >
       <TooltipTrigger render={children} />
       <TooltipContent side="bottom">
-        {label}
-        <Kbd keys={keys} />
+        {reason ?? (
+          <>
+            {label}
+            <Kbd keys={keys} />
+          </>
+        )}
       </TooltipContent>
     </Tooltip>
   )

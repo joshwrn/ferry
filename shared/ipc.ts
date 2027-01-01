@@ -2,8 +2,10 @@ import type {
   Activity,
   AddResult,
   FolderOffer,
+  SendResult,
   Setup,
   Shelf,
+  Side,
   Theme,
 } from "./domain.ts"
 
@@ -17,15 +19,25 @@ export type Requests = {
   getShelf: () => Promise<Shelf>
   getSetup: () => Promise<Setup>
   /** Asks the user for a folder. Null when the user picks none. */
-  chooseLibraryFolder: () => Promise<FolderOffer | null>
+  chooseFolder: (side: Side) => Promise<FolderOffer | null>
   /** Takes the folder that main offered last, so the page never names one. */
-  acceptLibraryFolder: () => Promise<void>
+  acceptFolder: (side: Side) => Promise<void>
+  /** Takes the folder of the Kindle that main found. */
+  acceptFoundKindle: () => Promise<void>
   addFromCalibre: () => Promise<AddResult>
   /** Asks the user for books. Null when the user picks none. */
   chooseBooks: () => Promise<AddResult | null>
   addDropped: (files: File[]) => Promise<AddResult>
   trashBooks: (ids: number[]) => Promise<void>
   showInFinder: (id: number) => Promise<void>
+
+  /** Sends every book that the Kindle does not have, or has in an older form. */
+  sync: () => Promise<SendResult>
+  sendToKindle: (ids: number[]) => Promise<SendResult>
+  replaceOnKindle: (id: number) => Promise<SendResult>
+  stopSending: () => Promise<void>
+  addFromKindle: (ids: number[]) => Promise<AddResult>
+  ejectKindle: () => Promise<void>
 }
 
 type Listen<TValue> = (listener: (value: TValue) => void) => () => void
@@ -48,13 +60,20 @@ export const CHANNELS = {
   setTransparency: "transparency:set",
   getShelf: "shelf:get",
   getSetup: "setup:get",
-  chooseLibraryFolder: "library:choose",
-  acceptLibraryFolder: "library:accept",
+  chooseFolder: "folder:choose",
+  acceptFolder: "folder:accept",
+  acceptFoundKindle: "kindle:accept-found",
   addFromCalibre: "books:add-from-calibre",
   chooseBooks: "books:choose",
   addDropped: "books:add-dropped",
   trashBooks: "books:trash",
   showInFinder: "books:show-in-finder",
+  sync: "kindle:sync",
+  sendToKindle: "kindle:send",
+  replaceOnKindle: "kindle:replace",
+  stopSending: "kindle:stop-sending",
+  addFromKindle: "books:add-from-kindle",
+  ejectKindle: "kindle:eject",
   onShelfChanged: "shelf:changed",
   onActivity: "activity",
 } as const satisfies Record<keyof Api, string>

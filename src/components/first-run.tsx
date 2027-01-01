@@ -20,13 +20,13 @@ export const FirstRun = (): ReactElement | null => {
 
   const choose = useMutation({
     mutationFn: async () => {
-      const offer = await window.api.chooseLibraryFolder()
+      const offer = await window.api.chooseFolder("library")
       if (offer) setChosen(offer)
     },
   })
   const start = useMutation({
     mutationFn: async () => {
-      await window.api.acceptLibraryFolder()
+      await window.api.acceptFolder("library")
       if (setup?.hasCalibreLibrary && isCopying)
         addBooks.mutate(() => window.api.addFromCalibre())
     },

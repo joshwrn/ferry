@@ -1,4 +1,4 @@
-import type { ReactElement, Ref } from "react"
+import type { ReactElement, ReactNode, Ref } from "react"
 import {
   ArrowUpDownIcon,
   LayoutGridIcon,
@@ -67,6 +67,7 @@ export type ShelfTools = {
   view: View
   onView: (view: View) => void
   onAdd: () => void
+  syncButton: ReactNode
 }
 
 const ShelfToolbar = ({
@@ -78,9 +79,10 @@ const ShelfToolbar = ({
   view,
   onView,
   onAdd,
+  syncButton,
 }: ShelfTools): ReactElement => (
   <>
-    <InputGroup className="no-drag w-56">
+    <InputGroup className="no-drag w-56 shrink">
       <InputGroupAddon>
         <SearchIcon />
       </InputGroupAddon>
@@ -99,6 +101,7 @@ const ShelfToolbar = ({
       />
     </InputGroup>
     <div className="no-drag ml-auto flex items-center gap-1">
+      {syncButton}
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="ghost" />}>
           <ArrowUpDownIcon />
