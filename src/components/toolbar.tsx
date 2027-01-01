@@ -3,6 +3,7 @@ import {
   ArrowUpDownIcon,
   LayoutGridIcon,
   ListIcon,
+  PanelRightIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
@@ -67,6 +68,8 @@ export type ShelfTools = {
   view: View
   onView: (view: View) => void
   onAdd: () => void
+  isPanelOpen: boolean
+  onTogglePanel: () => void
   syncButton: ReactNode
 }
 
@@ -79,6 +82,8 @@ const ShelfToolbar = ({
   view,
   onView,
   onAdd,
+  isPanelOpen,
+  onTogglePanel,
   syncButton,
 }: ShelfTools): ReactElement => (
   <>
@@ -128,6 +133,12 @@ const ShelfToolbar = ({
         icon={ListIcon}
         isPressed={view === "list"}
         onClick={() => onView("list")}
+      />
+      <ToolbarButton
+        id="editDetails"
+        icon={PanelRightIcon}
+        isPressed={isPanelOpen}
+        onClick={onTogglePanel}
       />
       <ToolbarButton id="addBooks" icon={PlusIcon} onClick={onAdd} />
     </div>

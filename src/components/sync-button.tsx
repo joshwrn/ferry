@@ -9,7 +9,7 @@ import {
 } from "@shared/domain"
 
 import { countBooks } from "@/lib/count-books"
-import { useIsSending, useSendBooks } from "@/lib/send-books"
+import { stopSending, useIsSending, useSendBooks } from "@/lib/send-books"
 import { useShortcut } from "@/lib/shortcuts"
 import { ShortcutTooltip } from "@/components/shortcut-tooltip"
 import { Button } from "@/components/ui/button"
@@ -38,13 +38,15 @@ export const SyncButton = ({
   books,
   kindle,
   activity,
+  saveDetails,
 }: {
   books: Book[]
   kindle: KindleStatus
   activity: Activity | null
+  saveDetails: () => Promise<boolean>
 }): ReactElement => {
-  const sendBooks = useSendBooks()
-  const stop = useMutation({ mutationFn: () => window.api.stopSending() })
+  const sendBooks = useSendBooks(saveDetails)
+  const stop = useMutation({ mutationFn: stopSending })
   // Main looks at both sides before it says that it is busy, and that can take a while.
   const isStarting = useIsSending() && activity === null
   const isSending = isStarting || activity?.canStop === true

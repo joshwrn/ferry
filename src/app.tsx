@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from "react"
 
 import { useAddBooks } from "@/lib/add-books"
+import { useEditor } from "@/lib/editor"
 import { useShelf } from "@/lib/shelf"
 import { useShortcut } from "@/lib/shortcuts"
 import { useAppliedTheme } from "@/lib/theme"
@@ -23,6 +24,8 @@ export const App = (): ReactElement => {
   if (isFilterEmpty) setSearch({ ...search, state: null })
   // The new books say that they are in, so no search may hide them.
   const addBooks = useAddBooks({ onAdded: () => setSearch(EVERY_BOOK) })
+  // Here, so that an edit outlives a Library that goes away.
+  const editor = useEditor(shelf)
   useAppliedTheme()
 
   const openSettings = (): void => setSettingsOpen(true)
@@ -57,6 +60,7 @@ export const App = (): ReactElement => {
           shelf={shelf}
           search={search}
           onSearch={setSearch}
+          editor={editor}
           onAdd={chooseBooks}
           onOpenSettings={openSettings}
         />

@@ -1,11 +1,14 @@
 import { useState } from "react"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { needsSending, type Book } from "@shared/domain"
 
 import { useAddBooks } from "@/lib/add-books"
 import { countBooks } from "@/lib/count-books"
+import type { Editor } from "@/lib/editor"
 import type { Selection } from "@/lib/selection"
 import { useSendBooks } from "@/lib/send-books"
+import { fetchShelf } from "@/lib/shelf"
+import { useLiveRef } from "@/lib/use-live-ref"
 import type { Question } from "@/components/confirm-dialog"
 
 export type BookAction = () => void
@@ -27,8 +30,9 @@ const nameOf = (books: Book[]): string =>
     : countBooks(books.length)
 
 export const useBookActions = (
-  { books, moveOff }: Selection,
+  { books, moveOff, select }: Selection,
   isConnected: boolean,
+  editor: Pick<Editor, "form" | "saveChanges">,
 ): {
   actions: BookActions
   question: Question | null
@@ -41,8 +45,10 @@ export const useBookActions = (
     setQuestion(next)
     setAsking(true)
   }
+  const queryClient = useQueryClient()
+  const latestBooks = useLiveRef(books)
   const addBooks = useAddBooks()
-  const sendBooks = useSendBooks()
+  const sendBooks = useSendBooks(editor.saveChanges)
   const trashBooks = useMutation({
     mutationFn: (ids: number[]) => window.api.trashBooks(ids),
   })
@@ -58,7 +64,22 @@ export const useBookActions = (
   const send = (): void =>
     sendBooks.mutate(() => window.api.sendToKindle(idsOf(unsent)))
   const addToLibrary = (): void =>
-    addBooks.mutate(() => window.api.addFromKindle(idsOf(readable)))
+    addBooks.mutate(async () => {
+      const before = await fetchShelf(queryClient)
+      const result = await window.api.addFromKindle(idsOf(readable))
+      const after = await fetchShelf(queryClient)
+
+      // The copy in the Library is a new book to the page. The user was at this one and may want to edit
+      // it now, unless they have gone to another one meanwhile.
+      const [copy, second] = after.books.filter(
+        ({ id }) => !idsOf(before.books).includes(id),
+      )
+      const isStillHere = latestBooks.current.every(({ id }) =>
+        idsOf(readable).includes(id),
+      )
+      if (copy && !second && isStillHere) select(copy.id)
+      return result
+    })
   const askToReplace = (book: Book): void =>
     ask({
       title: `Replace ${nameOf([book])} on your Kindle?`,
@@ -74,6 +95,7 @@ export const useBookActions = (
       description: "Nothing is lost until you empty the Trash.",
       action: "Move to Trash",
       onConfirm: () => {
+        editor.form.current?.discard()
         moveOff(inLibrary)
         trashBooks.mutate(idsOf(inLibrary))
       },

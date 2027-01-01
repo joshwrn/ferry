@@ -33,6 +33,8 @@ const api: Api = {
         Boolean,
       ),
     ),
+  updateBook: (id, edit) =>
+    ipcRenderer.invoke(CHANNELS.updateBook, { id, edit }),
   trashBooks: (ids) => ipcRenderer.invoke(CHANNELS.trashBooks, ids),
   showInFinder: (id) => ipcRenderer.invoke(CHANNELS.showInFinder, id),
 

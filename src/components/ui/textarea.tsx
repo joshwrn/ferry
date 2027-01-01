@@ -27,6 +27,7 @@ function Textarea({
         if (shortcutPressed(event.nativeEvent) !== SHORTCUTS.save) return
         // A press on the submit button, and not `requestSubmit`. A disabled button then blocks the send,
         // as it blocks Enter in a one-line field, and a second press cannot send the form twice.
+        event.preventDefault()
         event.currentTarget.form
           ?.querySelector<HTMLButtonElement>('button[type="submit"]')
           ?.click()

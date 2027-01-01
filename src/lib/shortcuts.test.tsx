@@ -38,15 +38,14 @@ describe("Shortcuts", () => {
     expect(onSearch).toHaveBeenCalledOnce()
   })
 
-  it("leaves a field its own keys", async () => {
-    const [onSearch, onEdit] = [vi.fn(), vi.fn()]
-    render(<Page onSearch={onSearch} onEdit={onEdit} />)
+  it("runs from a field as well", async () => {
+    const onEdit = vi.fn()
+    render(<Page onSearch={vi.fn()} onEdit={onEdit} />)
 
     await userEvent.click(screen.getByLabelText("Title"))
-    await userEvent.keyboard("{Meta>}i{/Meta}{Meta>}f{/Meta}")
+    await userEvent.keyboard("{Meta>}i{/Meta}")
 
-    expect(onEdit).not.toHaveBeenCalled()
-    expect(onSearch).toHaveBeenCalledOnce()
+    expect(onEdit).toHaveBeenCalledOnce()
   })
 
   it("does nothing while a dialog is open", async () => {

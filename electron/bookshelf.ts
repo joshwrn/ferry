@@ -6,6 +6,7 @@ import {
   needsSending,
   type Activity,
   type AddResult,
+  type Edit,
   type FolderOffer,
   type KindleStatus,
   type SendResult,
@@ -57,7 +58,8 @@ export class Bookshelf {
   private firstScan: Promise<void>
   private waitingScan: Promise<void> | null = null
   private lastShelf = ""
-  private shouldStopSending = false
+  /** Stops every send that was asked for since the last Stop. */
+  private sending = new AbortController()
 
   public constructor({
     settings,
@@ -141,7 +143,7 @@ export class Bookshelf {
     // The folder of the other side can be another one by now.
     const { problem } = this.offerFolder(side, folder)
     if (problem) throw new Error(problem)
-    this.shouldStopSending = true
+    this.stopSending()
     if (side === "library") {
       await mkdir(folder, { recursive: true })
       this.settings.set({ libraryFolder: folder })
@@ -194,6 +196,15 @@ export class Bookshelf {
     })
   }
 
+  /** Saves an edit into the book itself. */
+  public async update(id: number, edit: Edit): Promise<void> {
+    await runJob(async () => {
+      if (!this.library) throw new Error("Choose a Library folder first.")
+      await this.library.update(id, edit)
+    })
+    this.announceShelf()
+  }
+
   public async trash(
     ids: number[],
     moveToTrash: (path: string) => Promise<void>,
@@ -222,12 +233,15 @@ export class Bookshelf {
   public replaceOnKindle(id: number): Promise<SendResult> {
     return this.send(
       ({ state, library }) => state === "otherEdition" && library?.id === id,
+      // The two are known to be one book by their title, and that can just have changed.
+      "The Kindle has no other edition with this title.",
     )
   }
 
   /** Lets the book that is on its way arrive, and sends no more. */
   public stopSending(): void {
-    this.shouldStopSending = true
+    this.sending.abort()
+    this.sending = new AbortController()
   }
 
   public async ejectKindle(
@@ -261,12 +275,16 @@ export class Bookshelf {
     return { library, kindle }
   }
 
-  private send(isWanted: (pair: Pair) => boolean): Promise<SendResult> {
+  private send(
+    isWanted: (pair: Pair) => boolean,
+    /** What is wrong when there is no such book. Without it, nothing is. */
+    problemWhenNone?: string,
+  ): Promise<SendResult> {
+    // Taken here and not in the job, so that a Stop also counts while the job waits for its turn.
+    const { signal } = this.sending
     return this.runVisibly(
       "Sending",
       async (onProgress) => {
-        // Not before the job starts: a Stop is for the one that runs now.
-        this.shouldStopSending = false
         const { library, kindle } = this.bothSides()
         await library.scanOrFail()
         await kindle.scanOrFail()
@@ -276,12 +294,14 @@ export class Bookshelf {
           .flatMap(({ library: book, kindle: replaces }): Delivery[] =>
             book ? [{ book, replaces }] : [],
           )
+        if (deliveries.length === 0 && problemWhenNone)
+          throw new Error(problemWhenNone)
         const result = await kindle.send(deliveries, {
           onProgress: (done) => {
             onProgress(done, deliveries.length)
             this.announceShelf()
           },
-          shouldStop: () => this.shouldStopSending,
+          shouldStop: () => signal.aborted,
         })
         await kindle.scan()
         return { ...result, isCutOff: result.isCutOff || !kindle.isConnected }

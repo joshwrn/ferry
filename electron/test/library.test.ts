@@ -13,6 +13,7 @@ import path from "node:path"
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import type { Edit } from "../../shared/domain.ts"
 import { runJob } from "../jobs.ts"
 import { Library } from "../library.ts"
 import { makeEpub, temporaryFolder } from "./make-epub.ts"
@@ -183,6 +184,171 @@ describe("Adding books", () => {
 
     await expect(library.add([await book("Dune")])).rejects.toThrow()
     expect(existsSync(at("Books"))).toBe(false)
+  })
+})
+
+describe("Saving an edit", () => {
+  const place = async (
+    file: string,
+    parts: Parameters<typeof makeEpub>[0] = {},
+  ): Promise<void> => {
+    mkdirSync(path.dirname(at("Books", file)), { recursive: true })
+    await makeEpub(parts, at("Books", file))
+  }
+
+  /** Every file and folder in the Library. */
+  const tree = (): string[] =>
+    readdirSync(at("Books"), { recursive: true }).map(String).toSorted()
+
+  const update = async (
+    file: string,
+    details: Edit["details"],
+  ): Promise<void> => {
+    await library.scan()
+    const book = library.files.find(({ path }) => path === at("Books", file))
+    await library.update(book?.id ?? 0, { details, cover: null })
+  }
+
+  it("moves the folder along with a book that is alone in it", async () => {
+    await place("F/Dune/Dune - F.epub")
+    await library.scan()
+    const before = library.files[0]
+    await update("F/Dune/Dune - F.epub", {
+      title: "Dune: Messiah",
+      authors: ["Frank Herbert"],
+    })
+
+    expect(tree()).toEqual([
+      "Frank Herbert",
+      "Frank Herbert/Dune_ Messiah",
+      "Frank Herbert/Dune_ Messiah/Dune_ Messiah - Frank Herbert.epub",
+    ])
+    expect(library.files[0]).toMatchObject({
+      id: before?.id,
+      addedAt: before?.addedAt,
+      epub: { details: { title: "Dune: Messiah" } },
+    })
+  })
+
+  it.each<
+    [string, { start: string[]; details: Edit["details"]; end: string[] }]
+  >([
+    [
+      "from the top of the Library",
+      {
+        start: ["dune.epub"],
+        details: { publisher: "Ace" },
+        end: ["Frank Herbert/Dune/Dune - Frank Herbert.epub"],
+      },
+    ],
+    [
+      "that is alone in an author folder",
+      {
+        start: ["Old/dune.epub"],
+        details: { authors: ["New"] },
+        end: ["New/Dune/Dune - New.epub"],
+      },
+    ],
+    [
+      "that lies beside another one",
+      {
+        start: ["F/Dune/Dune - F.epub", "F/Dune/Dune - F (2).epub"],
+        details: { title: "Other", authors: ["F"] },
+        end: ["F/Dune/Dune - F (2).epub", "F/Other/Other - F.epub"],
+      },
+    ],
+    [
+      "into a folder that another book is in",
+      {
+        start: ["F/Old/Old - F.epub", "F/Dune/Dune - F.epub"],
+        details: { title: "Dune", authors: ["F"] },
+        end: ["F/Dune/Dune - F (2).epub", "F/Dune/Dune - F.epub"],
+      },
+    ],
+    [
+      "to the same names in another case",
+      {
+        start: ["frank herbert/DUNE/DUNE - frank herbert.epub"],
+        details: { publisher: "Ace" },
+        end: ["Frank Herbert/Dune/Dune - Frank Herbert.epub"],
+      },
+    ],
+    [
+      "but not the folder of an author with other books",
+      {
+        start: ["FRANK HERBERT/DUNE/a.epub", "FRANK HERBERT/Other/b.epub"],
+        details: { publisher: "Ace" },
+        end: [
+          "FRANK HERBERT/Dune/Dune - Frank Herbert.epub",
+          "FRANK HERBERT/Other/b.epub",
+        ],
+      },
+    ],
+  ])("moves a book %s", async (_what, { start, details, end }) => {
+    for (const [index, file] of start.entries())
+      await place(file, { files: { "OEBPS/one.xhtml": `${index}` } })
+    await update(start[0] ?? "", details)
+
+    expect(tree().filter((name) => name.endsWith(".epub"))).toEqual(end)
+    expect(placesOf(library)).toEqual(end)
+    // No folder is left empty.
+    const folders = tree().filter((name) => !name.endsWith(".epub"))
+    for (const folder of folders)
+      expect(end.some((file) => file.startsWith(`${folder}/`))).toBe(true)
+  })
+
+  it("moves a book into a folder that only Finder has been in", async () => {
+    await place("F/Old/Old - F.epub")
+    mkdirSync(at("Books", "F", "New"))
+    writeFileSync(at("Books", "F", "New", ".DS_Store"), "")
+    await update("F/Old/Old - F.epub", { title: "New", authors: ["F"] })
+
+    expect(placesOf(library)).toEqual(["F/New/New - F.epub"])
+    expect(existsSync(at("Books", "F", "Old"))).toBe(false)
+  })
+
+  it("keeps the number in the name of a second edition", async () => {
+    const second = "Frank Herbert/Dune/Dune - Frank Herbert (2).epub"
+    await place("Frank Herbert/Dune/Dune - Frank Herbert.epub")
+    await place(second, { files: { "OEBPS/one.xhtml": "second" } })
+    for (const publisher of ["A", "B", "C"]) await update(second, { publisher })
+
+    expect(placesOf(library)).toEqual([
+      second,
+      "Frank Herbert/Dune/Dune - Frank Herbert.epub",
+    ])
+  })
+
+  it("keeps the book as it was when the copy has anything else changed", async () => {
+    await place("Dune.epub")
+    const file = at("Books", "Dune.epub")
+    const bytes = readFileSync(file)
+    // A chapter that is not what the directory of the ZIP says it is.
+    const directory = bytes.lastIndexOf("OEBPS/one.xhtml")
+    bytes.writeUInt32LE(1, directory - 46 + 16)
+    writeFileSync(file, bytes)
+    const other = { title: "Other", authors: ["Someone"] }
+
+    await expect(update("Dune.epub", other)).rejects.toThrow(
+      /Nothing was saved/,
+    )
+    expect(readFileSync(file).equals(bytes)).toBe(true)
+    expect(tree()).toEqual(["Dune.epub"])
+  })
+
+  it("says in words that the disk refuses it", async () => {
+    await place("F/Dune/Dune - F.epub")
+    chmodSync(at("Books/F/Dune"), 0o500)
+    await expect(
+      update("F/Dune/Dune - F.epub", { title: "Other" }),
+    ).rejects.toThrow(/^macOS does not let the app change this book/)
+    chmodSync(at("Books/F/Dune"), 0o700)
+  })
+
+  it("says that the book is gone", async () => {
+    await expect(update("none.epub", { title: "A" })).rejects.toThrow(
+      /no longer/,
+    )
   })
 })
 

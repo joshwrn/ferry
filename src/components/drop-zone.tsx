@@ -25,6 +25,11 @@ export const DropZone = ({
       className="relative flex h-screen flex-col bg-page-surface"
       onDragOver={(event) => {
         if (!hasFiles(event)) return
+        // The cover in the details takes a picture for itself.
+        if (event.defaultPrevented) {
+          setIsOver(false)
+          return
+        }
         // Without this, the browser opens the file in place of the page.
         event.preventDefault()
         event.dataTransfer.dropEffect = isEnabled ? "copy" : "none"
@@ -37,8 +42,9 @@ export const DropZone = ({
       }}
       onDrop={(event) => {
         if (!hasFiles(event)) return
-        event.preventDefault()
         setIsOver(false)
+        if (event.defaultPrevented) return
+        event.preventDefault()
         if (isEnabled) onDrop([...event.dataTransfer.files])
       }}
     >

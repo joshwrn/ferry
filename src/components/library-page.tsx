@@ -1,9 +1,12 @@
-import { useRef, type ReactElement } from "react"
+import { useImperativeHandle, useRef, type ReactElement } from "react"
+import { flushSync } from "react-dom"
 import { BookPlusIcon, SearchXIcon } from "lucide-react"
 import type { Activity, Shelf } from "@shared/domain"
 
 import { searchBooks, sortBooks, SORTS } from "@/lib/arrange"
 import { useBookActions } from "@/lib/book-actions"
+import { commandsFor } from "@/lib/book-commands"
+import type { Editor } from "@/lib/editor"
 import { useFreshBooks } from "@/lib/fresh-books"
 import { useSelection } from "@/lib/selection"
 import { useActivity } from "@/lib/shelf"
@@ -12,6 +15,7 @@ import { useStoredChoice } from "@/lib/stored-choice"
 import { BlankPage } from "@/components/blank-page"
 import { BookList, VIEWS } from "@/components/book-list"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { DetailsPanel } from "@/components/details/details-panel"
 import {
   progressOf,
   StatusBar,
@@ -56,12 +60,14 @@ export const LibraryPage = ({
   shelf: { books, kindle },
   search,
   onSearch,
+  editor,
   onAdd,
   onOpenSettings,
 }: {
   shelf: Shelf
   search: Search
   onSearch: (search: Search) => void
+  editor: Editor
   onAdd: () => void
   onOpenSettings: () => void
 }): ReactElement => {
@@ -76,10 +82,23 @@ export const LibraryPage = ({
     : books
   const shown = sortBooks(searchBooks(filtered, query), sort)
   const selection = useSelection(shown)
+  useImperativeHandle(editor.showBook, () => (id) => {
+    flushSync(() => {
+      if (!shown.some((book) => book.id === id)) onSearch(EVERY_BOOK)
+      selection.select(id)
+    })
+    editor.open()
+    void document
+      .querySelector(`[data-book="${id}"]`)
+      ?.scrollIntoView({ block: "nearest" })
+  })
   const { actions, question, isAsking, closeQuestion } = useBookActions(
     selection,
     kindle.isConnected,
+    editor,
   )
+  const commands = commandsFor(selection.books, actions)
+  const togglePanel = editor.isOpen ? editor.close : editor.open
   const { freshIds, settle } = useFreshBooks(books)
 
   useShortcut("search", () => {
@@ -88,6 +107,7 @@ export const LibraryPage = ({
   })
   useShortcut("showGrid", () => setView("grid"))
   useShortcut("showList", () => setView("list"))
+  useShortcut("editDetails", togglePanel)
 
   const renderBooks = (): ReactElement => {
     if (books.length === 0)
@@ -107,7 +127,10 @@ export const LibraryPage = ({
         selection={selection}
         freshIds={freshIds}
         onSettled={settle}
-        actions={actions}
+        commands={commands}
+        isBesidePanel={editor.isOpen}
+        onOpen={editor.open}
+        onTrash={actions.trash}
       />
     )
   }
@@ -124,13 +147,29 @@ export const LibraryPage = ({
           view,
           onView: setView,
           onAdd,
+          isPanelOpen: editor.isOpen,
+          onTogglePanel: togglePanel,
           syncButton: (
-            <SyncButton books={books} kindle={kindle} activity={activity} />
+            <SyncButton
+              books={books}
+              kindle={kindle}
+              activity={activity}
+              saveDetails={editor.saveChanges}
+            />
           ),
         }}
         onOpenSettings={onOpenSettings}
       />
-      <main className="flex min-h-0 flex-1 flex-col">{renderBooks()}</main>
+      <div className="flex min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col">{renderBooks()}</main>
+        {editor.isOpen && (
+          <DetailsPanel
+            books={selection.books}
+            commands={commands}
+            editor={editor}
+          />
+        )}
+      </div>
       <StatusBar
         books={books}
         shown={shown.length}

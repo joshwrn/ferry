@@ -14,7 +14,7 @@ import { setTimeout } from "node:timers/promises"
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { Activity, Book, SendResult } from "../../shared/domain.ts"
+import type { Activity, Book, Edit, SendResult } from "../../shared/domain.ts"
 import type { BookFile } from "../book-files.ts"
 import { Bookshelf } from "../bookshelf.ts"
 import { runJob } from "../jobs.ts"
@@ -81,6 +81,40 @@ beforeEach(() => {
     mkdirSync(at(folder), { recursive: true })
 })
 
+describe("A save that waits for another job", () => {
+  const edit = (details: Edit["details"]): Edit => ({ details, cover: null })
+
+  it("is in the Sync that comes right after it", async () => {
+    await put("Books/Dune.epub", "Dune")
+    await put(`${KINDLE}/Dune.epub`, "Dune")
+    const shelf = openShelf()
+    const [book] = (await shelf.getShelf()).books
+    void shelf.update(book?.id ?? 0, edit({ title: "Dune Messiah" }))
+
+    expect(await shelf.sync()).toMatchObject({ sent: 1, failed: [] })
+    expect(await states(shelf)).toEqual({ "Dune Messiah": "synced" })
+    expect(readdirSync(at(KINDLE))).toEqual(["Dune.epub"])
+  })
+
+  it("still finds its book after the one before it moved the folder", async () => {
+    await put("Books/Ann/Dune/Dune - Ann.epub", "Dune")
+    const shelf = openShelf()
+    const id = (await shelf.getShelf()).books[0]?.id ?? 0
+    await Promise.all([
+      shelf.update(id, edit({ title: "Día" })),
+      shelf.update(id, edit({ publisher: "Ace" })),
+      shelf.update(id, edit({ year: "1965" })),
+    ])
+
+    expect((await shelf.getShelf()).books).toMatchObject([
+      { id, details: { title: "Día", publisher: "Ace", year: "1965" } },
+    ])
+    expect(shelf.findFile(id)?.path.normalize()).toBe(
+      at("Books/Ann/Día/Día - Ann.epub"),
+    )
+  })
+})
+
 describe("Sync", () => {
   it("sends what is missing, and overwrites what has changed where it is", async () => {
     await put("Books/New.epub", "New")
@@ -137,6 +171,9 @@ describe("Sync", () => {
     await shelf.replaceOnKindle(book?.id ?? 0)
     expect(await states(shelf)).toEqual({ Dune: "synced" })
     expect(readdirSync(at(KINDLE))).toEqual(["Dune.epub"])
+    await expect(shelf.replaceOnKindle(book?.id ?? 0)).rejects.toThrow(
+      /no other edition/,
+    )
   })
 
   it("does not take a name that another book has", async () => {
@@ -254,6 +291,18 @@ describe("Sync", () => {
       expect(readFileSync(at(KINDLE, "B.epub")).equals(expected)).toBe(true)
     },
   )
+
+  it("is stopped before it starts, while it waits for another job", async () => {
+    await put("Books/A.epub", "A")
+    const shelf = openShelf()
+    await shelf.getShelf()
+    void shelf.scan()
+    const sync = shelf.sync()
+    shelf.stopSending()
+
+    expect((await sync).sent).toBe(0)
+    expect((await shelf.sync()).sent).toBe(1)
+  })
 
   it("does not go on in the old folder when the user takes another one", async () => {
     for (const title of ["A", "B", "C"]) await put(`Books/${title}.epub`, title)
