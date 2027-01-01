@@ -27,5 +27,6 @@ one with other text cannot.
 - A book that is renamed in the Library keeps its old file name on the Kindle.
 - Two copies of one book in the Library make two on the Kindle.
 - `kindle.json` in the app's data folder holds what the last scan found, so the marks stay when the Kindle
-  is away. It can be deleted, and the next scan writes it again.
+  is away. It can be deleted, and the next scan writes it again. Only the covers that KOReader still has to
+  read again are then forgotten (`0004-reading-comes-from-koreaders-files.md`).
 - A scan that the cable cuts off says nothing about the books, and changes nothing.

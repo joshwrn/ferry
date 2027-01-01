@@ -1,6 +1,6 @@
 import type { Book } from "@shared/domain"
 
-export const SORTS = ["author", "title", "added"] as const
+export const SORTS = ["author", "title", "added", "read"] as const
 
 export type Sort = (typeof SORTS)[number]
 
@@ -48,10 +48,14 @@ const byAuthor = (a: Book, b: Book): number =>
   (a.details.series?.number ?? 0) - (b.details.series?.number ?? 0) ||
   byTitle(a, b)
 
+/** A book that was never read comes last. */
+const lastReadAt = ({ reading }: Book): number => reading?.lastReadAt ?? 0
+
 const COMPARE: Record<Sort, (a: Book, b: Book) => number> = {
   author: byAuthor,
   title: byTitle,
   added: (a, b) => b.addedAt - a.addedAt || byTitle(a, b),
+  read: (a, b) => lastReadAt(b) - lastReadAt(a) || byTitle(a, b),
 }
 
 export const sortBooks = (books: Book[], sort: Sort): Book[] =>

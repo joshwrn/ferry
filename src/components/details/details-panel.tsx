@@ -3,6 +3,7 @@ import type { Book } from "@shared/domain"
 
 import type { BookCommand } from "@/lib/book-commands"
 import { countBooks } from "@/lib/count-books"
+import { describeReading } from "@/lib/describe-reading"
 import type { Editor } from "@/lib/editor"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
@@ -73,10 +74,15 @@ export const DetailsPanel = ({
     if (book.problem) return <UnreadableBook book={book} commands={commands} />
     return (
       <DetailsForm key={book.id} book={book} editor={editor}>
-        <div className="flex flex-col items-center gap-1.5">
-          <p className="text-xs text-muted-foreground">
-            {KINDLE_TEXTS[book.state]}
-          </p>
+        <div className="flex flex-col items-center gap-1.5 text-center text-xs text-balance text-muted-foreground">
+          <p>{KINDLE_TEXTS[book.state]}</p>
+          {book.reading &&
+            describeReading(book.reading).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          {book.hasKoreaderDetails && (
+            <p>KOReader shows the cover or details that you chose there.</p>
+          )}
           <CommandButtons commands={commands} />
         </div>
       </DetailsForm>

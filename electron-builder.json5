@@ -10,12 +10,18 @@
   },
   "files": [
     "dist",
-    "dist-electron"
+    "dist-electron",
+    // Vite puts every package that is used in these two.
+    "!node_modules"
   ],
   "mac": {
     "target": [
       "dmg"
     ],
+    // Signed without a certificate. macOS ties its permissions to a signature, and would ask again each time.
+    "identity": "-",
+    // It would refuse the framework of Electron, which has another signature.
+    "hardenedRuntime": false,
     "extendInfo": {
       "NSRemovableVolumesUsageDescription": "Better Calibre reads the books on your Kindle and copies new ones to it."
     },

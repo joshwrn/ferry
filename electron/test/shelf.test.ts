@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { BookFile } from "../book-files.ts"
+import type { BookFile, KindleFile } from "../book-files.ts"
 import { pairBooks } from "../pairs.ts"
 
 let lastId = 0
@@ -11,7 +11,7 @@ const file = (
   textKey: string | null,
   contentsKey: string,
   author = "Ann",
-): BookFile => ({
+): KindleFile => ({
   id: ++lastId,
   path: `/${contentsKey}.epub`,
   size: 1,
@@ -36,15 +36,17 @@ const file = (
     lock: null,
   },
   problem: null,
+  reading: null,
+  hasKoreaderDetails: false,
 })
 
-const broken = (): BookFile => ({
+const broken = (): KindleFile => ({
   ...file(null, null, "broken"),
   epub: null,
   problem: "Damaged.",
 })
 
-const states = (library: BookFile[], kindle: BookFile[] | null): string[] =>
+const states = (library: BookFile[], kindle: KindleFile[] | null): string[] =>
   pairBooks(library, kindle).map(({ state }) => state)
 
 describe("The state of a book", () => {

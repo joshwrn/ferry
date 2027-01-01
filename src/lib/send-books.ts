@@ -14,6 +14,7 @@ export const describeSend = ({
   sent,
   failed,
   isCutOff,
+  hasOldCovers,
 }: SendResult): { title: string; description: string } | null => {
   if (isCutOff)
     return {
@@ -24,6 +25,12 @@ export const describeSend = ({
     return {
       title: `${countBooks(failed.length)} could not be sent`,
       description: listNames(failed),
+    }
+  if (hasOldCovers)
+    return {
+      title: "KOReader still shows the old covers",
+      description:
+        "The app tries again when you next connect the Kindle. Or hold a book in KOReader, and choose “Refresh cached book information”.",
     }
   return null
 }
