@@ -122,13 +122,7 @@ const showWindow = (settings: SettingsStore): void => {
 
 const checkForUpdatesItem: MenuItemConstructorOptions = {
   label: "Check for Updates…",
-  // Disabled until the answer is read, so that a second click does not ask twice.
-  click: (item) => {
-    item.enabled = false
-    void checkForUpdates().finally(() => {
-      item.enabled = true
-    })
-  },
+  click: () => void checkForUpdates(),
 }
 
 /** Electron's default menu, without its Help links to the web, and with a check for updates. */

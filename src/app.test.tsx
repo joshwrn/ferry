@@ -292,6 +292,23 @@ it.each([
   },
 )
 
+it("checks for updates from Settings, once at a time", async () => {
+  const { api, user } = await open()
+  const answer = Promise.withResolvers<void>()
+  api.checkForUpdates.mockReturnValue(answer.promise)
+  await user.keyboard("{Meta>},{/Meta}")
+  expect(await screen.findByText("Ferry 1.2.3")).toBeVisible()
+  expect(api.checkForUpdates).not.toHaveBeenCalled()
+
+  const button = screen.getByRole("button", { name: "Check for Updates" })
+  await user.click(button)
+  await user.click(button)
+  expect(api.checkForUpdates).toHaveBeenCalledOnce()
+
+  answer.resolve()
+  await waitFor(() => expect(button).toBeEnabled())
+})
+
 describe("The Kindle", () => {
   const CONNECTED = {
     folder: "/Volumes/Kindle/ebooks",

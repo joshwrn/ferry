@@ -18,9 +18,7 @@ const show = async (options: MessageBoxOptions): Promise<number> => {
   return response
 }
 
-/** Looks for a newer Ferry, and says what it found. It installs nothing, because macOS lets only an app with a
- * certificate from Apple replace itself. */
-export const checkForUpdates = async (): Promise<void> => {
+const check = async (): Promise<void> => {
   const current = app.getVersion()
   const update = await findUpdate(current, net.fetch).catch(
     (error: unknown) => {
@@ -58,4 +56,16 @@ export const checkForUpdates = async (): Promise<void> => {
       detail: update.page,
     }),
   )
+}
+
+let running: Promise<void> | null = null
+
+/** Looks for a newer Ferry, and says what it found. It installs nothing, because macOS lets only an app with a
+ * certificate from Apple replace itself. The menu and Settings can both ask, and the second gets the check
+ * that already runs. */
+export const checkForUpdates = (): Promise<void> => {
+  running ??= check().finally(() => {
+    running = null
+  })
+  return running
 }

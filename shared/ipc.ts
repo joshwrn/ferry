@@ -22,6 +22,9 @@ export type Requests = {
   setTheme: (theme: Theme) => Promise<void>
   getTransparency: () => Promise<boolean>
   setTransparency: (isTransparent: boolean) => Promise<void>
+  getVersion: () => Promise<string>
+  /** Looks for a newer Ferry and says in a dialog what it found. Ends when the user closes the dialog. */
+  checkForUpdates: () => Promise<void>
 
   getShelf: () => Promise<Shelf>
   getSetup: () => Promise<Setup>
@@ -81,6 +84,8 @@ export const CHANNELS = {
   setTheme: "theme:set",
   getTransparency: "transparency:get",
   setTransparency: "transparency:set",
+  getVersion: "version:get",
+  checkForUpdates: "updates:check",
   getShelf: "shelf:get",
   getSetup: "setup:get",
   chooseFolder: "folder:choose",
