@@ -24,10 +24,10 @@ describe("A picture from a website", () => {
     const web = answer(new Uint8Array([1, 2, 3]))
 
     expect([...(await downloadPicture(ADDRESS, web))]).toEqual([1, 2, 3])
-    expect(web).toHaveBeenCalledExactlyOnceWith(
-      ADDRESS,
-      expect.objectContaining({ credentials: "omit" }),
-    )
+    expect(web).toHaveBeenCalledExactlyOnceWith(ADDRESS, {
+      credentials: "omit",
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it("can be in its own address", async () => {

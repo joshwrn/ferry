@@ -6,13 +6,13 @@ For example, if we need to create new component, think about the context of wher
 
 ## Nested corner radii
 
-When one rounded element sits inside another — a button in the corner of a field, a field
+When one rounded element sits inside another — a picture in a card, a field
 inside a panel — their corners must be **concentric** so the gap between them stays even all
 the way round the curve. The rule:
 
 > **inner radius = outer radius − gap** (equivalently, **outer = inner + padding**)
 
-So a send button with an 8px radius, inset 10px from a field's edge, needs the field at 18px
+So a picture with an 8px radius, inset 10px from the edge of a card, needs the card at 18px
 (`8 + 10`). Pick the numbers that make it true — usually adjust the outer radius or the inset,
 whichever moves — and prefer the radius tokens (`--radius-*`, `rounded-lg/xl/…`). A pill inside
 a pill (`rounded-full` both) satisfies it for free at any inset.
@@ -42,10 +42,10 @@ radius.
 
 - **The main button is the blue of macOS** (`--primary`), the same in light and dark. It is a little darker
   than Apple's, so that white text holds 4.5:1 on it. The same blue marks what is on: a switch, a checkbox.
-  One view has one blue button at most.
+  The toolbar, a page, a panel and a dialog each have one blue button at most.
 - **A button is a pill** (`rounded-full`), and so is the search field. The fields of a form keep
   `rounded-lg`, because a pill does not suit a field with several lines.
-- **Both are flat.** A button has a fill, and a field has a fill and a border. Neither has a shadow.
+- **Both are flat.** A button has a fill. A field has a border, and on dark a fill too. Neither has a shadow.
 
 ## Edges
 

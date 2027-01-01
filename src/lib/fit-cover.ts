@@ -55,10 +55,8 @@ const fileIn = ({ files }: DataTransfer): File | undefined =>
 /** The picture of a paste. A paste that also has text is one of the text, unless the text is only the
  * address of the picture, which Safari adds. */
 export const pastedPicture = (data: DataTransfer): File | undefined => {
-  const text = data.types.includes("text/plain")
-    ? data.getData("text/plain")
-    : ""
-  return text === "" || URL.canParse(text) ? fileIn(data) : undefined
+  const text = data.getData("text/plain")
+  return text === "" || /^https?:\/\/\S+$/.test(text) ? fileIn(data) : undefined
 }
 
 /** The picture of a drop: a file, or the address of a picture on a website. */

@@ -12,6 +12,15 @@ import { BookCover } from "@/components/book-cover"
 const download = async (address: string): Promise<File> =>
   new File([new Uint8Array(await window.api.downloadPicture(address))], "cover")
 
+const coverFrom = async (
+  picture: File | string,
+  type: CoverType,
+): Promise<string> =>
+  fitCover(
+    typeof picture === "string" ? await download(picture) : picture,
+    type,
+  )
+
 const canTake = ({ types }: DataTransfer): boolean =>
   types.includes("Files") || types.includes("text/uri-list")
 
@@ -56,15 +65,9 @@ export const CoverField = ({
   const [isOver, setOver] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const fit = useMutation({
-    /** A file, or the address of a picture on a website. */
     mutationFn: async (picture: File | string) => {
       latest.current = picture
-      const fit = async (): Promise<string> =>
-        fitCover(
-          typeof picture === "string" ? await download(picture) : picture,
-          type,
-        )
-      const fitted = await fit().then(
+      const fitted = await coverFrom(picture, type).then(
         (cover) => ({ cover, problem: null }),
         (error: unknown) => ({ cover: null, problem: reasonOf(error) }),
       )
