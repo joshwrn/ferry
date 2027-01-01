@@ -130,6 +130,49 @@ describe("The panel", () => {
     expect(panel()).toHaveTextContent("9780441172719")
   })
 
+  describe("with a long description", () => {
+    // jsdom lays nothing out.
+    const layOut = (height: number): void => {
+      vi.spyOn(
+        HTMLTextAreaElement.prototype,
+        "scrollHeight",
+        "get",
+      ).mockReturnValue(height)
+    }
+    const isCut = (): boolean => field("Description").style.maxHeight !== ""
+
+    it("shows the start of it, and the rest when asked", async () => {
+      layOut(600)
+      const { user } = await openDetails()
+      expect(isCut()).toBe(true)
+
+      await press(user, /^Read more$/)
+      expect(isCut()).toBe(false)
+      expect(field("Description")).not.toHaveFocus()
+      await press(user, /^Show less$/)
+      expect(isCut()).toBe(true)
+    })
+
+    it("shows all of it to who edits it, and does not take it back under the next click", async () => {
+      layOut(600)
+      const { user } = await openDetails()
+      await user.click(field("Description"))
+      expect(isCut()).toBe(false)
+      await user.click(field("Publisher"))
+      expect(isCut()).toBe(false)
+
+      await user.click(book("Emma"))
+      expect(isCut()).toBe(true)
+    })
+
+    it("is not cut for two more lines", async () => {
+      layOut(170)
+      await openDetails()
+      expect(isCut()).toBe(false)
+      expect(button("Read more")).toBeNull()
+    })
+  })
+
   it("follows the selection, and counts several books", async () => {
     const { user } = await openDetails()
     await user.click(book("Emma"))

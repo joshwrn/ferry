@@ -50,6 +50,7 @@ export type Requests = {
   sendToKindle: (ids: number[]) => Promise<SendResult>
   replaceOnKindle: (id: number) => Promise<SendResult>
   addFromKindle: (ids: number[]) => Promise<AddResult>
+  openKindle: () => Promise<void>
   ejectKindle: () => Promise<void>
   /** Ends all that was asked for of this kind. A book that is on its way to the Kindle still arrives. */
   stop: (task: Task) => Promise<void>
@@ -92,6 +93,7 @@ export const CHANNELS = {
   sendToKindle: "kindle:send",
   replaceOnKindle: "kindle:replace",
   addFromKindle: "books:add-from-kindle",
+  openKindle: "kindle:open",
   ejectKindle: "kindle:eject",
   stop: "activity:stop",
   onShelfChanged: "shelf:changed",

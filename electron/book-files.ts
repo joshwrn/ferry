@@ -24,7 +24,7 @@ export const nameOf = ({ epub, path: file }: BookFile): string =>
   epub?.details.title ?? path.parse(file).name
 
 /** An EPUB on the Kindle, with what KOReader says about it. */
-export type KindleFile = BookFile & Pick<Book, "reading" | "hasKoreaderDetails">
+export type KindleFile = BookFile & Pick<Book, "reading">
 
 let lastId = 0
 

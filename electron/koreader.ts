@@ -41,7 +41,6 @@ const STATUSES = new Map<unknown, ReadingStatus>([
 /** What KOReader wrote beside a book. */
 type Sidecar = {
   reading: Pick<Reading, "status" | "progress"> | null
-  hasKoreaderDetails: boolean
   /** Names the book in the statistics. KOReader works it out once, so it does not match a file that was
    * sent again. */
   md5: string | null
@@ -66,9 +65,6 @@ export const readSidecar = async (bookPath: string): Promise<Sidecar> => {
   })
   const sidecar: Sidecar = {
     reading: null,
-    hasKoreaderDetails: names.some((other) =>
-      /^(?:cover\.\w+|custom_metadata\.lua)$/.test(other),
-    ),
     md5: null,
   }
   if (names.length === 0) return sidecar
@@ -160,12 +156,11 @@ export const addReading = async (
     return new Map<string, Times>()
   })
   return mapInOrder(files, async (file) => {
-    const { reading, hasKoreaderDetails, md5 } = await readSidecar(file.path)
+    const { reading, md5 } = await readSidecar(file.path)
     const times = (md5 && statistics.get(md5)) || NO_TIMES
     return {
       ...file,
       reading: reading && { ...reading, ...times },
-      hasKoreaderDetails,
     }
   })
 }

@@ -385,11 +385,19 @@ describe("The Kindle", () => {
     ],
     ["Kindle connected", { freeSpace: null }],
     ["Kindle cannot be read", { problem: "No." }],
-    ["Kindle found", { folder: null, foundFolder: "/Volumes/Kindle" }],
-  ])("is described as: %s", async (text, kindle) => {
+    [
+      "Kindle found",
+      { folder: null, isConnected: false, foundFolder: "/Volumes/Kindle" },
+    ],
+  ])("is described as: %s", async (text, kindle: Partial<KindleStatus>) => {
     await open(withStates({ canEject: false, ...kindle }))
 
-    expect(screen.getByRole("status")).toHaveTextContent(text)
+    const status = screen.getByRole("status")
+    expect(status).toHaveTextContent(text)
+    // There is nothing to open in Finder while the Kindle is away.
+    expect(within(status).queryByRole("button", { name: text }) !== null).toBe(
+      kindle.isConnected ?? true,
+    )
   })
 
   it("can be told to stop from the first moment, with the same button", async () => {
@@ -456,10 +464,11 @@ describe("The Kindle", () => {
       books: shelf.books.map((each, index) => ({
         ...each,
         reading: readings[index] ?? null,
-        hasKoreaderDetails: index === 1,
       })),
     })
-    expect(book("Book 1")).toHaveAccessibleName(/Reading · 55% · 48 min read$/)
+    expect(book("Book 1")).toHaveAccessibleName(
+      /Reading · 55%, Read for 48 min$/,
+    )
     expect(book("Book 3")).toHaveAccessibleName("Book 3")
 
     expect(
@@ -473,7 +482,7 @@ describe("The Kindle", () => {
     await user.dblClick(book("Book 2"))
     const panel = screen.getByRole("complementary")
     expect(within(panel).getByText("Finished")).toBeVisible()
-    expect(within(panel).getByText(/that you chose there/)).toBeVisible()
+    expect(within(panel).getByText("On your Kindle")).toBeVisible()
   })
 
   it("says so when KOReader keeps the old covers", async () => {
@@ -536,9 +545,10 @@ describe("The Kindle", () => {
     expect(api.addFromKindle).toHaveBeenCalledWith([4])
   })
 
-  it("is ejected, or taken, from the status bar", async () => {
+  it("is opened in Finder, ejected or taken from the status bar", async () => {
     const { api, user, changeShelf } = await open(withStates())
-    expect(screen.getByText(/12.3 GB free/)).toBeVisible()
+    await user.click(button(/12.3 GB free/))
+    expect(api.openKindle).toHaveBeenCalledOnce()
     await user.click(button(/^Eject/))
     expect(api.ejectKindle).toHaveBeenCalledOnce()
 

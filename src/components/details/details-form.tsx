@@ -14,6 +14,7 @@ import type { Editor } from "@/lib/editor"
 import { SHORTCUTS, shortcutPressed } from "@/lib/shortcuts"
 import { BookCover } from "@/components/book-cover"
 import { CoverField } from "@/components/details/cover-field"
+import { DescriptionField } from "@/components/details/description-field"
 import { MORE_NAMES, MoreFields } from "@/components/details/more-fields"
 import { TextField } from "@/components/details/text-field"
 import { Button } from "@/components/ui/button"
@@ -142,7 +143,7 @@ export const DetailsForm = ({
               className="w-18"
             />
           </div>
-          <TextField {...field} name="description" label="Description" isLong />
+          <DescriptionField {...field} />
           <MoreFields
             {...field}
             book={book}
