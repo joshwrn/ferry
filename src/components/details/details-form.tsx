@@ -175,7 +175,7 @@ export const DetailsForm = ({
                 {isSaving ? "Saving…" : "Save"}
                 <Kbd
                   keys={SHORTCUTS.save.keys}
-                  className="bg-primary-foreground/10 text-primary-foreground/70"
+                  className="rounded-full bg-black/15 text-primary-foreground"
                 />
               </Button>
             </div>

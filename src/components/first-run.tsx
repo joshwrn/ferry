@@ -42,7 +42,7 @@ export const FirstRun = (): ReactElement | null => {
       description="Each book gets a folder of its own in here, under its author."
     >
       <div className="mt-3 flex w-full max-w-sm flex-col gap-3 text-left text-sm">
-        <div className="flex items-center gap-3 rounded-xl bg-muted/30 py-2 pr-2 pl-4 shadow-edge">
+        <div className="flex items-center gap-3 rounded-full border border-input py-1.5 pr-1.5 pl-4 dark:bg-input/45">
           <span className="min-w-0 flex-1 truncate select-text" title={path}>
             {path}
           </span>
