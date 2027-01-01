@@ -23,7 +23,7 @@ export const useDetailsForm = (
   editor: Pick<Editor, "save" | "saveAfterLeaving" | "takeUnsaved">,
 ): {
   form: UseFormReturn<DetailsValues>
-  handle: Omit<DetailsHandle, "focus">
+  handle: Omit<DetailsHandle, "focus" | "escape">
   isSaving: boolean
   newCover: NewCover
 } => {

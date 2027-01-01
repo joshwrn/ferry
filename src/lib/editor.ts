@@ -26,6 +26,8 @@ export type DetailsHandle = {
   save: () => Promise<boolean>
   /** Drops what has changed. */
   discard: () => void
+  /** What Escape does in the form: it drops what has changed. False when there is nothing to drop. */
+  escape: () => boolean
   /** Looks for an unsaved edit of its book, and puts that back in its fields. */
   takeBack: () => void
   /** Puts values in the fields, as if the user had typed them. */
@@ -38,9 +40,13 @@ export type Editor = {
   isOpen: boolean
   /** Opens the panel, and puts the keyboard in it. */
   open: () => void
+  /** Opens the panel, and leaves the keyboard with the books. */
+  show: () => void
   /** Closes the panel, and gives the keyboard back to the book. */
   close: () => void
-  panel: RefObject<HTMLElement | null>
+  /** What Escape does on the books: it drops what has changed, or else closes the panel. */
+  escape: () => void
+  panel: RefObject<HTMLDivElement | null>
   form: RefObject<DetailsHandle | null>
   /** Brings a book on the screen with its details. Null while there is no page with books. */
   showBook: RefObject<((id: number) => void) | null>
@@ -63,7 +69,7 @@ const toastId = (id: number): string => `unsaved-${id}`
 export const useEditor = (shelf: Shelf | undefined): Editor => {
   const queryClient = useQueryClient()
   const [isOpen, setOpen] = useState(false)
-  const panel = useRef<HTMLElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const form = useRef<DetailsHandle>(null)
   const showBook = useRef<(id: number) => void>(null)
   const unsaved = useRef(new Map<number, UnsavedEdit>())
@@ -134,19 +140,23 @@ export const useEditor = (shelf: Shelf | undefined): Editor => {
     return () => window.removeEventListener("beforeunload", hold)
   }, [isUnsaved])
 
+  const close = (): void => {
+    const hasKeyboard = panel.current?.contains(document.activeElement)
+    flushSync(() => setOpen(false))
+    if (hasKeyboard)
+      document.querySelector<HTMLElement>('[data-book][tabindex="0"]')?.focus()
+  }
+
   return {
     isOpen,
     open: () => {
       flushSync(() => setOpen(true))
       form.current?.focus()
     },
-    close: () => {
-      const hasKeyboard = panel.current?.contains(document.activeElement)
-      flushSync(() => setOpen(false))
-      if (hasKeyboard)
-        document
-          .querySelector<HTMLElement>('[data-book][tabindex="0"]')
-          ?.focus()
+    show: () => setOpen(true),
+    close,
+    escape: () => {
+      if (!form.current?.escape()) close()
     },
     panel,
     form,

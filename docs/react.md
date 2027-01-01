@@ -35,6 +35,8 @@
 ### Focus
 - Opening a panel moves the focus into it, and closing it moves the focus back. base-ui does this for a
   dialog, a menu and a popover.
+- A click on a book is the exception. It opens the details and leaves the focus on the book, so that the arrow
+  keys go on to the next one. Enter and ⌘I move the focus into the panel.
 - A part that is out of sight but still mounted is `inert`, so Tab does not go there.
 
 ## Event handler function naming conventions

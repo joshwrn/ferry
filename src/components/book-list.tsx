@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactElement,
+  type RefObject,
 } from "react"
 import type { Book } from "@shared/domain"
 
@@ -13,6 +14,7 @@ import type { BookCommand } from "@/lib/book-commands"
 import { describeStatus, describeTimes } from "@/lib/describe-reading"
 import type { Selection } from "@/lib/selection"
 import { pressShelfKey } from "@/lib/shelf-keys"
+import { slideBooks } from "@/lib/slide-books"
 import { useLiveRef } from "@/lib/use-live-ref"
 import { cn } from "@/lib/utils"
 import type { BookTableModel } from "@/components/book-columns"
@@ -86,7 +88,10 @@ export const BookList = ({
   onSettled,
   commands,
   isBesidePanel,
+  panel,
+  onShow,
   onOpen,
+  onEscape,
   onTrash,
 }: {
   table: BookTableModel
@@ -102,8 +107,13 @@ export const BookList = ({
   commands: BookCommand[]
   /** The panel with the details is open, so there are fewer books in a row. */
   isBesidePanel: boolean
-  /** Opens the details of the selected book. */
+  panel: RefObject<HTMLElement | null>
+  /** Shows the details of the selected book. */
+  onShow: () => void
+  /** Shows them, and puts the keyboard there. */
   onOpen: () => void
+  /** What Escape does while the details are open. */
+  onEscape: () => void
   onTrash: (() => void) | null
 }): ReactElement => {
   const scroller = useRef<HTMLDivElement>(null)
@@ -129,12 +139,28 @@ export const BookList = ({
     ? books.findIndex(({ id }) => id === selection.current)
     : null
   const lastCurrent = useRef(selection.current)
+  const wasBesidePanel = useRef(isBesidePanel)
   useLayoutEffect(() => {
-    // Not for a book that was selected just now. The first click of a double click would move the books,
-    // and the second would hit another one.
-    if (lastCurrent.current === selection.current)
-      scrollToBook(selection.current)
+    const isSameBook = lastCurrent.current === selection.current
     lastCurrent.current = selection.current
+    const hasPanelMoved = wasBesidePanel.current !== isBesidePanel
+    wasBesidePanel.current = isBesidePanel
+    if (
+      hasPanelMoved &&
+      grid.current &&
+      panel.current &&
+      slideBooks({
+        grid: grid.current,
+        panel: panel.current,
+        isOpening: isBesidePanel,
+        selected: grid.current.querySelector(
+          `[data-book="${selection.current}"]`,
+        ),
+      })
+    )
+      return
+    // Not for a book that was selected just now. A click would move the books under the pointer.
+    if (isSameBook) scrollToBook(selection.current)
   }, [selection.current, view, isBesidePanel, place])
 
   const current = useLiveRef(selection.current)
@@ -171,8 +197,13 @@ export const BookList = ({
       "aria-selected": selection.has(book.id),
       "aria-label": spokenNameOf(book),
       tabIndex: book.id === tabStop ? 0 : -1,
-      onClick: (event) => selection.press(book.id, event),
-      onDoubleClick: onOpen,
+      onClick: (event) => {
+        const isPlain = !event.metaKey && !event.shiftKey
+        // The first click of a double click can move the books, and the second would then hit another one.
+        if (isPlain && event.detail > 1) return
+        selection.press(book.id, event)
+        if (isPlain) onShow()
+      },
       onAnimationEnd: isNew ? () => onSettled(book.id) : undefined,
       style: isNew ? arrivalStyle(arrival) : undefined,
       className: cn(
@@ -184,14 +215,24 @@ export const BookList = ({
   }
 
   const pressKey = (event: KeyboardEvent<HTMLElement>): void =>
-    pressShelfKey(event, books, selection, { onOpen, onTrash })
+    pressShelfKey(event, books, selection, {
+      onOpen,
+      onEscape: isBesidePanel ? onEscape : null,
+      onTrash,
+    })
 
   return (
     <BookMenu commands={commands}>
       <div
         ref={scroller}
         className="fade-top @container min-h-0 flex-1 overflow-y-auto px-6 pt-2 pb-8"
-        onClick={({ target, currentTarget }) => {
+        // The first click of a double click can move the book away. The second would then hit an empty place,
+        // and take the selection and the keyboard from the book.
+        onMouseDown={(event) => {
+          if (event.detail > 1) event.preventDefault()
+        }}
+        onClick={({ target, currentTarget, detail }) => {
+          if (detail > 1) return
           if (target === currentTarget || target === grid.current)
             selection.clear()
         }}

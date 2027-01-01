@@ -152,7 +152,7 @@ describe("The selection", () => {
     await user.keyboard("{Shift>}{ArrowRight}{/Shift}")
     expect(selected()).toEqual(["Dune", "Les Misérables"])
 
-    await user.keyboard("{Escape}")
+    await user.keyboard("{Escape}{Escape}")
     expect(selected()).toEqual([])
   })
 

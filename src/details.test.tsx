@@ -82,7 +82,7 @@ const isHeld = (): boolean =>
 
 const openDetails = async (name = "Dune", shelf?: Shelf) => {
   const main = await open(shelf)
-  await main.user.dblClick(book(name))
+  await main.user.click(book(name))
   return main
 }
 
@@ -95,9 +95,10 @@ describe("The panel", () => {
     "opens with %s, and takes the keyboard",
     async (keys) => {
       const { user } = await open()
-      await user.click(book("Dune"))
-      expect(screen.queryByRole("complementary")).toBeNull()
       act(() => book("Dune").focus())
+      await user.keyboard("{ArrowLeft}{ArrowRight}")
+      expect(selected()).toEqual(["Dune"])
+      expect(screen.queryByRole("complementary")).toBeNull()
       await user.keyboard(keys)
 
       expect(field("Title")).toHaveFocus()
@@ -117,6 +118,61 @@ describe("The panel", () => {
       expect(selected()).toEqual(["Emma"])
     },
   )
+
+  it("opens with one click, and leaves the keyboard on the book", async () => {
+    const { user } = await open()
+    await user.click(book("Dune"))
+    expect(field("Title")).toHaveValue("Dune")
+    expect(field("Title")).not.toHaveFocus()
+
+    act(() => book("Dune").focus())
+    await user.keyboard("{ArrowLeft}")
+    expect(field("Title")).toHaveValue("Emma")
+    expect(book("Emma")).toHaveFocus()
+  })
+
+  it.each(["Meta", "Shift"])(
+    "stays closed for a click with %s, which selects several",
+    async (key) => {
+      const { user } = await open()
+      await user.keyboard(`{${key}>}`)
+      await user.click(book("Dune"))
+      expect(selected()).toEqual(["Dune"])
+      expect(screen.queryByRole("complementary")).toBeNull()
+    },
+  )
+
+  it("ignores the second click of a double click, which can hit another book", async () => {
+    await open()
+    fireEvent.click(book("Dune"), { detail: 1 })
+    fireEvent.click(book("Emma"), { detail: 2 })
+    fireEvent.click(screen.getByRole("listbox"), { detail: 2 })
+    expect(selected()).toEqual(["Dune"])
+    expect(field("Title")).toHaveValue("Dune")
+  })
+
+  it("stays until it has slid out, and is out of reach", async () => {
+    const { user } = await openDetails()
+    const slide = Promise.withResolvers<void>()
+    const details = panel()
+    const slider = details.parentElement
+    // jsdom has no animations.
+    Element.prototype.getAnimations = function () {
+      return this === slider
+        ? [{ finished: slide.promise } as unknown as Animation]
+        : []
+    }
+    await user.keyboard("{Meta>}i{/Meta}")
+    expect(details).toBeInTheDocument()
+    expect(slider).toHaveAttribute("inert")
+
+    await user.keyboard("{Meta>}i{/Meta}")
+    expect(slider).not.toHaveAttribute("inert")
+    await user.keyboard("{Meta>}i{/Meta}")
+    await act(async () => slide.resolve())
+    expect(details).not.toBeInTheDocument()
+    Reflect.deleteProperty(Element.prototype, "getAnimations")
+  })
 
   it("shows every detail as plain text", async () => {
     await openDetails()
@@ -258,7 +314,9 @@ describe("The panel", () => {
 
     await user.keyboard("{Meta>}a{/Meta}")
     expect(panel()).toHaveTextContent("2 books")
-    await user.keyboard("{Escape}")
+    await user.keyboard("{Meta>}")
+    await user.click(book("Dune"))
+    await user.click(book("Emma"))
     expect(panel()).toHaveTextContent("Select a book")
   })
 
@@ -341,6 +399,18 @@ describe("An edit", () => {
     expect(api.updateBook.mock.lastCall?.[1].details).toEqual({
       description: "<p>Sand &amp; spice<br>&lt;More&gt;</p>",
     })
+  })
+
+  it("is dropped by Escape on a book too, which saves nothing", async () => {
+    const { api, user } = await openDetails()
+    await user.type(field("Title"), " II")
+    act(() => book("Dune").focus())
+    await user.keyboard("{Escape}")
+    expect(field("Title")).toHaveValue("Dune")
+
+    await user.keyboard("{Escape}")
+    expect(screen.queryByRole("complementary")).toBeNull()
+    expect(api.updateBook).not.toHaveBeenCalled()
   })
 
   it("is dropped by Escape, and a second one closes the panel", async () => {

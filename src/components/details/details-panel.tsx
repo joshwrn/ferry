@@ -5,6 +5,7 @@ import type { BookCommand } from "@/lib/book-commands"
 import { countBooks } from "@/lib/count-books"
 import type { Editor } from "@/lib/editor"
 import { usePanelWidth } from "@/lib/panel-width"
+import { useSlideOut } from "@/lib/use-slide-out"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
 import { BookSummary } from "@/components/details/book-summary"
@@ -52,7 +53,7 @@ const UnreadableBook = ({
   </div>
 )
 
-/** The details of the selected book, beside the others. */
+/** The details of the selected book, which slide in and out at the right of the others. */
 export const DetailsPanel = ({
   books,
   commands,
@@ -64,6 +65,7 @@ export const DetailsPanel = ({
   editor: Editor
 }): ReactElement => {
   const { width, cssWidth, resize, reset } = usePanelWidth()
+  const isThere = useSlideOut(editor.isOpen, editor.panel)
   const renderContent = (): ReactElement => {
     const [book, second] = books
     if (!book)
@@ -83,19 +85,28 @@ export const DetailsPanel = ({
   }
 
   return (
-    <aside
+    // It is on the page while the panel is closed too, so that it has a width to slide from.
+    <div
       ref={editor.panel}
-      aria-label="Details"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.defaultPrevented) return
-        event.preventDefault()
-        editor.close()
-      }}
-      style={{ width: cssWidth }}
-      className="relative flex shrink-0 animate-in flex-col border-l border-border/60 animation-duration-200 fade-in slide-in-from-right-4"
+      inert={!editor.isOpen}
+      style={{ "--panel-width": cssWidth }}
+      className="slide-panel"
     >
-      <ResizeHandle width={width} onResize={resize} onReset={reset} />
-      {renderContent()}
-    </aside>
+      {isThere && (
+        <aside
+          aria-label="Details"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.defaultPrevented) return
+            event.preventDefault()
+            editor.close()
+          }}
+          style={{ width: cssWidth }}
+          className="relative flex h-full flex-col border-l border-border/60"
+        >
+          <ResizeHandle width={width} onResize={resize} onReset={reset} />
+          {renderContent()}
+        </aside>
+      )}
+    </div>
   )
 }
