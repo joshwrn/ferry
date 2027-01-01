@@ -58,6 +58,7 @@ export const useNewCover = (
       type: CoverType
     }) => {
       awaited.set(id, picture)
+      setProblem(null)
       const made = await coverFrom(picture, type).then(
         (cover) => ({ cover, problem: null }),
         (error: unknown) => ({ cover: null, problem: reasonOf(error) }),

@@ -96,7 +96,7 @@ export const SyncButton = ({
         disabled={!canSync}
         // So that the tooltip can still say why it is off.
         focusableWhenDisabled
-        className="tabular-nums aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
+        className="tabular-nums aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent dark:aria-disabled:hover:bg-transparent"
         onClick={sync}
       >
         {isKnown && waiting === 0 ? <CheckIcon /> : <RefreshCwIcon />}

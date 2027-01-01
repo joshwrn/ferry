@@ -18,7 +18,7 @@ function Textarea({
       // `field-sizing-content` makes the longest word the least width of the field, so a pasted URL
       // would push a dialog wider than its card. `wrap-anywhere` lets that word break.
       className={cn(
-        "flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base wrap-anywhere transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-foreground/20 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/45 dark:focus-visible:border-white/20 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        "flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm wrap-anywhere transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-foreground/20 disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/45 dark:focus-visible:border-white/20 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
         className,
       )}
       onKeyDown={(event) => {

@@ -155,6 +155,10 @@
   ::after {
     -electron-corner-smoothing: system-ui;
   }
+  /* The same curve pinches the ends of a pill. */
+  .rounded-full {
+    -electron-corner-smoothing: 0%;
+  }
   html {
     @apply font-sans;
   }
