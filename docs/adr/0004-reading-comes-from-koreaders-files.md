@@ -35,5 +35,5 @@ and tries again the next time the Kindle is connected.
   and sync.
 - It can also keep its sidecars in one folder away from the books. The app does not look there, and then
   shows no reading.
-- KOReader shows a cover or a title that the user chose in KOReader itself before those in the book. The panel
-  says so.
+- KOReader shows a cover or a title that the user chose in KOReader itself before those in the book. The app
+  does not say so. A line about it stood in the panel, and it explained nothing to someone who had no use for it.

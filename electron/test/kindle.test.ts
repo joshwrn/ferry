@@ -479,7 +479,6 @@ describe("The room that books need", () => {
       epub: null,
       problem: null,
       reading: null,
-      hasKoreaderDetails: false,
     })
     return {
       book: file(size),
@@ -513,6 +512,16 @@ it("ejects only after the job before it", async () => {
 
   expect(steps).toEqual(["sent a book", "/Volumes/No such Kindle"])
 })
+
+it.each([
+  ["/Volumes/No such Kindle/koreader/books", "/Volumes/No such Kindle"],
+  ["/Users/me/Kindle books", "/Users/me/Kindle books"],
+])(
+  "opens the disk of %s in Finder, or the folder when it is on the Mac",
+  (kindleFolder, place) => {
+    expect(openShelf({ kindleFolder }).kindlePath()).toBe(place)
+  },
+)
 
 describe("Finding the folder of a Kindle", () => {
   const write = (settings: string): void => {

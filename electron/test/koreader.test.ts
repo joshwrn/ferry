@@ -201,23 +201,6 @@ describe("The reading of a book", () => {
     expect(readdirSync(at("Kindle/books/A.sdr"))).toHaveLength(2)
   })
 
-  it.each(["cover.jpg", "custom_metadata.lua"])(
-    "does not need a position to know the %s of KOReader",
-    async (name) => {
-      await put("Kindle/books/A.epub", "A")
-      const find = async (): Promise<unknown> =>
-        (await openShelf().getShelf()).books[0]
-      expect(await find()).toMatchObject({ hasKoreaderDetails: false })
-
-      mkdirSync(at("Kindle/books/A.sdr"))
-      writeFileSync(at("Kindle/books/A.sdr", name), "x")
-      expect(await find()).toMatchObject({
-        reading: null,
-        hasKoreaderDetails: true,
-      })
-    },
-  )
-
   it("adds up the time of a book that had two titles, and leaves no file there", async () => {
     await put("Kindle/books/A.epub", "A")
     putSidecar("A", '["partial_md5_checksum"] = "abc",')

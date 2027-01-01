@@ -33,19 +33,17 @@ const formatTime = (seconds: number): string => {
     : `${hours} h ${rest} min`
 }
 
-/** "Reading · 55% · 48 min read", and on a line of its own "Last read yesterday at 19:05". */
-export const describeReading = (
-  reading: Reading,
+/** "Reading · 55%". */
+export const describeStatus = (reading: Reading): string =>
+  [STATUS_TEXTS[reading.status], percentOf(reading)].filter(Boolean).join(" · ")
+
+/** "Read for 48 min, last yesterday at 19:05". Null when KOReader says neither. */
+export const describeTimes = (
+  { secondsRead, lastReadAt }: Reading,
   now = Date.now(),
-): string[] => {
-  const { status, secondsRead, lastReadAt } = reading
-  const progress = [
-    STATUS_TEXTS[status],
-    percentOf(reading),
-    secondsRead && `${formatTime(secondsRead)} read`,
-  ]
-  return [
-    progress.filter(Boolean).join(" · "),
-    ...(lastReadAt ? [`Last read ${formatSeen(lastReadAt, now)}`] : []),
-  ]
+): string | null => {
+  const last = lastReadAt && formatSeen(lastReadAt, now)
+  if (!secondsRead) return last ? `Last read ${last}` : null
+  const total = `Read for ${formatTime(secondsRead)}`
+  return last ? `${total}, last ${last}` : total
 }

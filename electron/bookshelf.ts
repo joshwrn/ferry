@@ -309,6 +309,12 @@ export class Bookshelf {
     this.stopping[task] = new AbortController()
   }
 
+  /** Where Finder shows the Kindle: its disk, or the chosen folder when that is on the Mac. */
+  public kindlePath(): string {
+    if (!this.kindle) throw new Error("There is no Kindle yet.")
+    return this.kindle.volume ?? this.kindle.folder
+  }
+
   public async ejectKindle(
     eject: (volume: string) => Promise<void>,
   ): Promise<void> {

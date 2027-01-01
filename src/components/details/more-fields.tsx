@@ -40,7 +40,7 @@ export const MoreFields = ({
         <ChevronRightIcon
           className={cn("size-3.5 transition-transform", isOpen && "rotate-90")}
         />
-        More
+        More details
       </button>
       {isOpen && (
         <>

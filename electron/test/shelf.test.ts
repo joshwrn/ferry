@@ -37,7 +37,6 @@ const file = (
   },
   problem: null,
   reading: null,
-  hasKoreaderDetails: false,
 })
 
 const broken = (): KindleFile => ({
