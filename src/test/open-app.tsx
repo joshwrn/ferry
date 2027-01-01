@@ -1,10 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent, { type UserEvent } from "@testing-library/user-event"
 import { expect } from "vitest"
 import type { Shelf } from "@shared/domain"
 
 import { App } from "@/app"
+import { createQueryClient } from "@/lib/query-client"
 import { Toaster } from "@/components/ui/toast"
 import { installFakeApi } from "@/test/fake-api"
 
@@ -20,7 +21,7 @@ export const openApp = async (
   const main = installFakeApi(shelf)
   const user = userEvent.setup()
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={createQueryClient()}>
       <Toaster>
         <App />
       </Toaster>

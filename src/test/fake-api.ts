@@ -41,6 +41,7 @@ export const makeShelf = (shelf: Partial<Shelf> = {}): Shelf => ({
     freeSpace: null,
     foundFolder: null,
   },
+  hasCalibre: true,
   books: [],
   ...shelf,
 })
@@ -50,6 +51,7 @@ const NOTHING_ADDED = {
   alreadyThere: 0,
   unreadable: [],
   unsupported: [],
+  needCalibre: [],
 }
 
 const NOTHING_SENT = { sent: 0, failed: [], isCutOff: false }
@@ -83,14 +85,21 @@ export const installFakeApi = (
     chooseBooks: vi.fn(async () => null),
     addDropped: vi.fn(async () => NOTHING_ADDED),
     updateBook: vi.fn(async () => {}),
+    lookUp: vi.fn(async () => null),
+    fillIn: vi.fn(async () => ({
+      filledIn: 0,
+      notFound: [],
+      failed: [],
+      isCutOff: false,
+    })),
     trashBooks: vi.fn(async () => {}),
     showInFinder: vi.fn(async () => {}),
     sync: vi.fn(async () => NOTHING_SENT),
     sendToKindle: vi.fn(async () => NOTHING_SENT),
     replaceOnKindle: vi.fn(async () => NOTHING_SENT),
-    stopSending: vi.fn(async () => {}),
     addFromKindle: vi.fn(async () => NOTHING_ADDED),
     ejectKindle: vi.fn(async () => {}),
+    stop: vi.fn(async () => {}),
     onShelfChanged: vi.fn((listener) => {
       shelfListeners.add(listener)
       return () => shelfListeners.delete(listener)

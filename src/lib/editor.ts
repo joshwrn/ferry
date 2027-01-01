@@ -27,6 +27,8 @@ export type DetailsHandle = {
   discard: () => void
   /** Looks for an unsaved edit of its book, and puts that back in its fields. */
   takeBack: () => void
+  /** Puts values in the fields, as if the user had typed them. */
+  fill: (changes: Changes) => void
 }
 
 export type Editor = {

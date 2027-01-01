@@ -3,12 +3,14 @@ import { createReadStream, createWriteStream, type Dirent } from "node:fs"
 import {
   lstat,
   mkdir,
+  mkdtemp,
   readdir,
   rename,
   rm,
   rmdir,
   stat,
 } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { pipeline } from "node:stream/promises"
 
@@ -17,6 +19,18 @@ const DRAFT = /^\.bc-.*\.part$/
 const MAX_CHARACTERS = 80
 /** A file name holds two parts, ` - `, ` (2)` and `.epub`, in the 255 bytes that the disk allows. */
 const MAX_BYTES = 118
+
+/** Runs `use` with a folder outside the books, which is gone afterwards. */
+export const inTemporaryFolder = async <TResult>(
+  use: (folder: string) => Promise<TResult>,
+): Promise<TResult> => {
+  const folder = await mkdtemp(path.join(tmpdir(), "better-calibre-"))
+  try {
+    return await use(folder)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
 
 /** One form for names that are the same to the disk. macOS lists `é` from a FAT32 disk as two
  * characters, and the disks ignore case. To them `ß` is `ss` as well, which only `toUpperCase` knows. */

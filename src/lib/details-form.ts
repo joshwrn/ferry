@@ -22,7 +22,7 @@ export const useDetailsForm = (
   editor: Pick<Editor, "save" | "saveAfterLeaving" | "takeUnsaved">,
 ): {
   form: UseFormReturn<DetailsValues>
-  handle: DetailsHandle
+  handle: Omit<DetailsHandle, "focus">
   isSaving: boolean
   setCover: (cover: string) => void
 } => {
@@ -88,11 +88,11 @@ export const useDetailsForm = (
   return {
     form,
     handle: {
-      focus: () => form.setFocus("title"),
       hasChanges: () => !isEmpty(findChanges()),
       save: async () => isEmpty(findChanges()) || update.mutateAsync(),
       discard: () => startFrom(saved),
       takeBack,
+      fill: type,
     },
     isSaving: update.isPending,
     setCover: (cover) => {

@@ -14,7 +14,7 @@ import type { Editor } from "@/lib/editor"
 import { SHORTCUTS, shortcutPressed } from "@/lib/shortcuts"
 import { BookCover } from "@/components/book-cover"
 import { CoverField } from "@/components/details/cover-field"
-import { MoreFields } from "@/components/details/more-fields"
+import { MORE_NAMES, MoreFields } from "@/components/details/more-fields"
 import { TextField } from "@/components/details/text-field"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
@@ -39,10 +39,16 @@ export const DetailsForm = ({
   children: ReactNode
 }): ReactElement => {
   const { form, handle, isSaving, setCover } = useDetailsForm(book, editor)
-  useImperativeHandle(editor.form, () => handle)
+  useImperativeHandle(editor.form, () => ({
+    ...handle,
+    // At once, and not later as `setFocus` does, which would take the keyboard from a dialog that opens
+    // after it.
+    focus: () =>
+      element.current?.querySelector<HTMLElement>("[name=title]")?.focus(),
+  }))
   const element = useRef<HTMLFormElement>(null)
   const { control } = form
-  const { errors, isDirty } = form.formState
+  const { errors, isDirty, dirtyFields } = form.formState
   const newCover = useWatch({ control, name: "cover" })
 
   const lock = whyReadOnly(book)
@@ -138,7 +144,7 @@ export const DetailsForm = ({
           <MoreFields
             {...field}
             book={book}
-            mustShow={errors.year !== undefined}
+            mustShow={MORE_NAMES.some((name) => dirtyFields[name])}
           />
         </div>
         {isDirty && (

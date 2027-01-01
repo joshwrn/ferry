@@ -20,3 +20,6 @@
    before it takes the place of the old one (`docs/adr/0003-the-app-writes-epubs-itself.md`).
 8. **What the user typed is kept until it is in the book, or until they drop it.** A save that fails gives
    it back, also when the user has gone to another book or the Library is away (`src/lib/editor.ts`).
+9. **The internet is used only when the user looks up or fills in details.** calibre's command does it, and
+   gets the title (or the file name of a book without one), the authors and the ISBN, and nothing else
+   (`electron/calibre.ts`).

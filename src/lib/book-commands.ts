@@ -3,6 +3,7 @@ import {
   LibraryBigIcon,
   ReplaceIcon,
   SendIcon,
+  TextSearchIcon,
   Trash2Icon,
   type LucideIcon,
 } from "lucide-react"
@@ -24,6 +25,7 @@ export type BookCommand = {
 export const commandsFor = (
   books: Book[],
   actions: BookActions,
+  hasCalibre: boolean,
 ): BookCommand[] => {
   const isInLibrary = books.some(({ state }) => state !== "onlyOnKindle")
   const send: BookCommand = {
@@ -35,6 +37,15 @@ export const commandsFor = (
     icon: ReplaceIcon,
     label: "Replace the Kindle’s copy…",
     run: actions.replace,
+  }
+  const [lookUpLabel, lookUp] =
+    books.length > 1
+      ? ["Fill in missing details", actions.fillIn]
+      : ["Look up details…", actions.lookUp]
+  const search: BookCommand = {
+    icon: TextSearchIcon,
+    label: hasCalibre ? lookUpLabel : "Looking up details needs calibre",
+    run: lookUp,
   }
   const addToLibrary: BookCommand = {
     icon: LibraryBigIcon,
@@ -59,6 +70,7 @@ export const commandsFor = (
     ...(books.some(({ state }) => state === "onlyOnKindle")
       ? [addToLibrary]
       : []),
+    ...(isInLibrary ? [search] : []),
     showInFinder,
     ...(isInLibrary ? [trash] : []),
   ]

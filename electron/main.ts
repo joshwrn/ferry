@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url"
 
 import { app, BrowserWindow, dialog, Menu, nativeTheme, screen } from "electron"
 
+import { TASKS } from "../shared/domain.ts"
 import { Bookshelf } from "./bookshelf.ts"
 import { declareCoverScheme, serveCovers } from "./cover-protocol.ts"
 import { Covers } from "./covers.ts"
@@ -78,7 +79,7 @@ const createWindow = (settings: SettingsStore): void => {
     }
   })
 
-  // The app is offline, so nothing it shows may open another window or leave the page.
+  // Nothing the app shows may open another window or leave the page.
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }))
   window.webContents.on("will-navigate", (event) => {
     if (!isOwnPage(event.url)) event.preventDefault()
@@ -143,6 +144,11 @@ const start = async (): Promise<void> => {
 
   // No watcher looks at the Kindle folder, and the user can have changed it in Finder.
   app.on("browser-window-focus", () => void bookshelf.scan())
+
+  // A command of calibre would go on without the app.
+  app.on("will-quit", () => {
+    for (const task of TASKS) bookshelf.stop(task)
+  })
 
   app.on("second-instance", () => showWindow(settings))
   // On macOS a click on the Dock icon reopens the window.

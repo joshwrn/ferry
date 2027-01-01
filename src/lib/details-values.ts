@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { Book, Edit } from "@shared/domain"
+import type { Book, EditableDetails, Edit } from "@shared/domain"
 
 import { htmlOfDescription, textOfDescription } from "@/lib/description"
 
@@ -26,7 +26,11 @@ export const detailsSchema = z.object({
 
 export type DetailsValues = z.infer<typeof detailsSchema>
 
-export const valuesOf = ({ details }: Book): DetailsValues => ({
+export const valuesOf = ({
+  details,
+}: {
+  details: EditableDetails
+}): DetailsValues => ({
   title: details.title ?? "",
   authors: details.authors.join(" & "),
   series: details.series?.name ?? "",

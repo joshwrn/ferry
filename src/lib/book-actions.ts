@@ -1,10 +1,16 @@
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { needsSending, type Book } from "@shared/domain"
+import {
+  isIncomplete,
+  needsSending,
+  type Book,
+  type Shelf,
+} from "@shared/domain"
 
 import { useAddBooks } from "@/lib/add-books"
 import { countBooks } from "@/lib/count-books"
 import type { Editor } from "@/lib/editor"
+import { useFillIn } from "@/lib/fill-in"
 import type { Selection } from "@/lib/selection"
 import { useSendBooks } from "@/lib/send-books"
 import { fetchShelf } from "@/lib/shelf"
@@ -14,13 +20,16 @@ import type { Question } from "@/components/confirm-dialog"
 export type BookAction = () => void
 
 /** What can be done with the selected books. Null is what cannot be done now. */
-export type BookActions = {
-  showInFinder: BookAction | null
-  send: BookAction | null
-  replace: BookAction | null
-  addToLibrary: BookAction | null
-  trash: BookAction | null
-}
+export type BookActions = Record<
+  | "showInFinder"
+  | "send"
+  | "replace"
+  | "addToLibrary"
+  | "lookUp"
+  | "fillIn"
+  | "trash",
+  BookAction | null
+>
 
 const idsOf = (books: Book[]): number[] => books.map(({ id }) => id)
 
@@ -31,8 +40,9 @@ const nameOf = (books: Book[]): string =>
 
 export const useBookActions = (
   { books, moveOff, select }: Selection,
-  isConnected: boolean,
-  editor: Pick<Editor, "form" | "saveChanges">,
+  { kindle: { isConnected }, hasCalibre }: Pick<Shelf, "kindle" | "hasCalibre">,
+  editor: Pick<Editor, "form" | "open" | "isOpen" | "saveChanges">,
+  onLookUp: (id: number) => void,
 ): {
   actions: BookActions
   question: Question | null
@@ -49,6 +59,7 @@ export const useBookActions = (
   const latestBooks = useLiveRef(books)
   const addBooks = useAddBooks()
   const sendBooks = useSendBooks(editor.saveChanges)
+  const fillIn = useFillIn()
   const trashBooks = useMutation({
     mutationFn: (ids: number[]) => window.api.trashBooks(ids),
   })
@@ -58,6 +69,10 @@ export const useBookActions = (
   const unsent = books.filter(needsSending)
   const readable = onlyOnKindle.filter(({ problem }) => problem === null)
   const single = books.length === 1 ? books[0] : undefined
+  const editable = inLibrary.filter(
+    ({ problem, lock }) => problem === null && lock === null,
+  )
+  const incomplete = editable.filter(isIncomplete)
 
   const showInFinder = (book: Book): void =>
     void window.api.showInFinder(book.id)
@@ -80,6 +95,11 @@ export const useBookActions = (
       if (copy && !second && isStillHere) select(copy.id)
       return result
     })
+  const lookUp = async (book: Book): Promise<void> => {
+    if (!editor.isOpen) editor.open()
+    // The search is for what the book says, and the user can just have put that right.
+    if (await editor.saveChanges()) onLookUp(book.id)
+  }
   const askToReplace = (book: Book): void =>
     ask({
       title: `Replace ${nameOf([book])} on your Kindle?`,
@@ -111,6 +131,14 @@ export const useBookActions = (
           ? () => askToReplace(single)
           : null,
       addToLibrary: isConnected && readable.length > 0 ? addToLibrary : null,
+      lookUp:
+        hasCalibre && single && editable.length > 0
+          ? () => void lookUp(single)
+          : null,
+      fillIn:
+        hasCalibre && incomplete.length > 0 && !fillIn.isPending
+          ? () => fillIn.mutate(idsOf(incomplete))
+          : null,
       trash: inLibrary.length > 0 ? askToTrash : null,
     },
     question,

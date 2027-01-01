@@ -3,11 +3,13 @@ import { flushSync } from "react-dom"
 import { BookPlusIcon, SearchXIcon } from "lucide-react"
 import type { Activity, Shelf } from "@shared/domain"
 
+import { labelOf, progressOf } from "@/lib/activity"
 import { searchBooks, sortBooks, SORTS } from "@/lib/arrange"
 import { useBookActions } from "@/lib/book-actions"
 import { commandsFor } from "@/lib/book-commands"
 import type { Editor } from "@/lib/editor"
 import { useFreshBooks } from "@/lib/fresh-books"
+import { useLookUp } from "@/lib/look-up"
 import { useSelection } from "@/lib/selection"
 import { useActivity } from "@/lib/shelf"
 import { useShortcut } from "@/lib/shortcuts"
@@ -16,11 +18,8 @@ import { BlankPage } from "@/components/blank-page"
 import { BookList, VIEWS } from "@/components/book-list"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { DetailsPanel } from "@/components/details/details-panel"
-import {
-  progressOf,
-  StatusBar,
-  type StateFilter,
-} from "@/components/status-bar"
+import { LookUpDialog } from "@/components/details/look-up-dialog"
+import { StatusBar, type StateFilter } from "@/components/status-bar"
 import { SyncButton } from "@/components/sync-button"
 import { Toolbar } from "@/components/toolbar"
 import { Button } from "@/components/ui/button"
@@ -35,14 +34,14 @@ const EmptyLibrary = ({
   activity ? (
     <BlankPage
       icon={BookPlusIcon}
-      title={`${activity.label}…`}
+      title={`${labelOf(activity)}…`}
       description={progressOf(activity)}
     />
   ) : (
     <BlankPage
       icon={BookPlusIcon}
       title="Drop your books here"
-      description="EPUBs, or a whole folder of them. The app keeps a copy of each in your Library."
+      description="Books, or a whole folder of them. The app keeps a copy of each in your Library."
     >
       <Button variant="outline" className="mt-2" onClick={onAdd}>
         Choose books…
@@ -57,7 +56,7 @@ export const EVERY_BOOK: Search = { query: "", state: null }
 
 /** The Library: its books, with the tools over them and the counts under them. */
 export const LibraryPage = ({
-  shelf: { books, kindle },
+  shelf,
   search,
   onSearch,
   editor,
@@ -71,6 +70,7 @@ export const LibraryPage = ({
   onAdd: () => void
   onOpenSettings: () => void
 }): ReactElement => {
+  const { books, kindle } = shelf
   const [sort, setSort] = useStoredChoice("sort", SORTS, "author")
   const [view, setView] = useStoredChoice("view", VIEWS, "grid")
   const searchField = useRef<HTMLInputElement>(null)
@@ -92,12 +92,14 @@ export const LibraryPage = ({
       .querySelector(`[data-book="${id}"]`)
       ?.scrollIntoView({ block: "nearest" })
   })
+  const lookUp = useLookUp(selection.books)
   const { actions, question, isAsking, closeQuestion } = useBookActions(
     selection,
-    kindle.isConnected,
+    shelf,
     editor,
+    lookUp.open,
   )
-  const commands = commandsFor(selection.books, actions)
+  const commands = commandsFor(selection.books, actions, shelf.hasCalibre)
   const togglePanel = editor.isOpen ? editor.close : editor.open
   const { freshIds, settle } = useFreshBooks(books)
 
@@ -183,6 +185,16 @@ export const LibraryPage = ({
         isOpen={isAsking}
         question={question}
         onClose={closeQuestion}
+      />
+      <LookUpDialog
+        book={lookUp.book}
+        isOpen={lookUp.isOpen}
+        onTake={(values) => {
+          editor.form.current?.fill(values)
+          // So that the keys of Save and Revert work.
+          editor.form.current?.focus()
+        }}
+        onClose={lookUp.close}
       />
     </>
   )

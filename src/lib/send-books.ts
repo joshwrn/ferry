@@ -41,7 +41,7 @@ let sending = new AbortController()
 export const stopSending = (): Promise<void> => {
   sending.abort()
   sending = new AbortController()
-  return window.api.stopSending()
+  return window.api.stop("send")
 }
 
 /** Sends books in one of the ways that main has, once the open details are saved. Their panel says why

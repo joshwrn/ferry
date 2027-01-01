@@ -8,6 +8,7 @@ import {
   type KindleStatus,
 } from "@shared/domain"
 
+import { labelOf } from "@/lib/activity"
 import { countBooks } from "@/lib/count-books"
 import { stopSending, useIsSending, useSendBooks } from "@/lib/send-books"
 import { useShortcut } from "@/lib/shortcuts"
@@ -24,11 +25,12 @@ const whyNot = (
   if (!folder) return "No Kindle yet"
   if (!isConnected) return "Connect your Kindle to sync"
   if (problem) return problem
-  if (activity) return `${activity.label}…`
+  // A Sync would wait for this one. Filling in lets it through.
+  if (activity?.task === "add") return `${labelOf(activity)}…`
   return waiting === 0 ? "Nothing to send" : null
 }
 
-const labelOf = (waiting: number, isKnown: boolean): string => {
+const syncLabel = (waiting: number, isKnown: boolean): string => {
   if (waiting > 0) return `Sync ${countBooks(waiting)}`
   return isKnown ? "Up to date" : "Sync"
 }
@@ -48,8 +50,7 @@ export const SyncButton = ({
   const sendBooks = useSendBooks(saveDetails)
   const stop = useMutation({ mutationFn: stopSending })
   // Main looks at both sides before it says that it is busy, and that can take a while.
-  const isStarting = useIsSending() && activity === null
-  const isSending = isStarting || activity?.canStop === true
+  const isSending = useIsSending() || activity?.task === "send"
   const [isStopping, setStopping] = useState(false)
   if (isStopping && !isSending) setStopping(false)
 
@@ -99,7 +100,7 @@ export const SyncButton = ({
         onClick={sync}
       >
         {isKnown && waiting === 0 ? <CheckIcon /> : <RefreshCwIcon />}
-        {labelOf(waiting, isKnown)}
+        {syncLabel(waiting, isKnown)}
       </Button>
     </ShortcutTooltip>
   )

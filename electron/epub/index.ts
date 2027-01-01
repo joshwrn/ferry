@@ -3,6 +3,7 @@ import { EpubError } from "./archive.ts"
 import { readDetails } from "./details.ts"
 import { contentsKey, textKey } from "./keys.ts"
 import { lockOf, withBook } from "./open.ts"
+import { parsePackage } from "./package-document.ts"
 import { coverTypeOf } from "./write.ts"
 
 export { EpubError } from "./archive.ts"
@@ -33,6 +34,10 @@ export const readEpub = (path: string): Promise<Epub> =>
     contentsKey: contentsKey(archive),
     lock: lockOf(archive, book),
   }))
+
+/** Reads the details from a package document that is in no book. */
+export const readOpf = (text: string): Details =>
+  readDetails(parsePackage(text, ""))
 
 export type Cover = { bytes: Buffer; type: string }
 

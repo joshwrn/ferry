@@ -1,13 +1,12 @@
 import type { ReactElement } from "react"
+import { SquareIcon } from "lucide-react"
 import type { Activity, Book, BookState, KindleStatus } from "@shared/domain"
 
+import { labelOf, progressOf } from "@/lib/activity"
 import { countBooks } from "@/lib/count-books"
 import { cn } from "@/lib/utils"
 import { KindleCorner } from "@/components/kindle-corner"
-
-/** How far main is with what it does: "3 of 20". */
-export const progressOf = ({ done, total }: Activity): string =>
-  `${Math.min(done + 1, total).toLocaleString()} of ${total.toLocaleString()}`
+import { Button } from "@/components/ui/button"
 
 /** The states that the status bar counts, and can show alone. */
 export type StateFilter = Extract<BookState, "missing" | "onlyOnKindle">
@@ -64,10 +63,22 @@ export const StatusBar = ({
     )}
     <span role="status" className="ml-auto min-w-0 pl-3">
       {activity ? (
-        `${activity.label}, ${progressOf(activity)}`
+        `${labelOf(activity)}, ${progressOf(activity)}`
       ) : (
         <KindleCorner kindle={kindle} />
       )}
     </span>
+    {/* The Sync button is the Stop of a send. */}
+    {activity && activity.task !== "send" && (
+      <Button
+        variant="ghost"
+        size="xs"
+        className="-mr-2"
+        onClick={() => void window.api.stop(activity.task)}
+      >
+        <SquareIcon className="size-3 fill-current" />
+        Stop
+      </Button>
+    )}
   </footer>
 )
