@@ -74,7 +74,7 @@ export const commandsFor = (
   }
   const findOnGoodreads: BookCommand = {
     icon: GoodreadsIcon,
-    word: "Goodreads",
+    word: "Reviews",
     label: "Find on Goodreads",
     run: actions.findOnGoodreads,
   }
