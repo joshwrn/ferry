@@ -58,6 +58,7 @@ export const LanguageField = ({
               <Input
                 readOnly
                 className={QUIET_FIELD}
+                placeholder={NO_LANGUAGE}
                 value={field.value && languageName(field.value)}
               />
             </FormControl>

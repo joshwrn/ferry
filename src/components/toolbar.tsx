@@ -44,7 +44,7 @@ const REVERSED_LABELS: Record<Sort, string> = {
 }
 
 /** As quiet as "Up to date" beside it, until it is used. */
-const QUIET = "text-muted-foreground aria-expanded:text-foreground"
+const QUIET = "text-muted-foreground"
 
 const ToolbarButton = ({
   id,

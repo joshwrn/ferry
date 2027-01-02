@@ -137,31 +137,34 @@ export const DetailsForm = ({
           ) : (
             <BookCover book={book} className="w-47 self-center shadow-md" />
           )}
+          {newCover.problem && (
+            <p
+              role="alert"
+              className="text-center text-xs text-pretty text-destructive"
+            >
+              {newCover.problem}
+            </p>
+          )}
           <div className="text-center">
             <HeadlineField
               control={control}
               name="title"
               label="Title"
-              placeholder="Title"
+              placeholder="Add a title"
               isReadOnly={isReadOnly}
-              className="text-center text-lg leading-snug font-semibold"
+              className="text-lg leading-snug font-semibold"
             />
             <HeadlineField
               control={control}
               name="authors"
               label="Authors"
-              placeholder="Author & Author"
+              placeholder="Add an author"
               isReadOnly={isReadOnly}
-              className="text-center not-focus:text-muted-foreground"
+              className="not-focus:text-muted-foreground"
             />
           </div>
           {children}
           {book.reading && <ReadingProgress reading={book.reading} />}
-          {newCover.problem && (
-            <p role="alert" className="text-xs text-pretty text-destructive">
-              {newCover.problem}
-            </p>
-          )}
           {note && (
             <p className="text-xs text-pretty text-muted-foreground">{note}</p>
           )}

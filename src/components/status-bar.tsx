@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils"
 import { KindleCorner } from "@/components/kindle-corner"
 import { Button } from "@/components/ui/button"
 
+/** The icons go in a narrow window, or Eject would be outside it. */
+const ICON = "hidden size-3.5 @min-[54rem]:block"
+
 /** It gives way in a narrow window, or it would run under the Stop button. */
 const ActivityText = ({ activity }: { activity: Activity }): ReactElement => {
   const text = `${labelOf(activity)}, ${progressOf(activity)}`
@@ -36,9 +39,9 @@ export const StatusBar = ({
   kindle: KindleStatus
   activity: Activity | null
 }): ReactElement => (
-  <footer className="flex h-9 shrink-0 items-center gap-1 border-t border-border/60 px-6 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+  <footer className="@container flex h-9 shrink-0 items-center gap-1 border-t border-border/60 px-6 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
     <span className="mr-2 flex items-center gap-1.5">
-      <LibraryIcon className="size-3.5" />
+      <LibraryIcon className={ICON} />
       {shown === books.length
         ? countBooks(books.length)
         : `${shown.toLocaleString()} of ${countBooks(books.length)}`}
@@ -58,7 +61,7 @@ export const StatusBar = ({
             isOn && "bg-foreground/10 text-foreground",
           )}
         >
-          <candidate.icon className="size-3.5" />
+          <candidate.icon className={ICON} />
           {count.toLocaleString()} {candidate.label}
         </button>
       )

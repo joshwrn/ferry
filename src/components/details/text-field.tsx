@@ -31,7 +31,7 @@ export const TextField = ({
   control: Control<DetailsValues>
   name: keyof DetailsValues
   label: string
-  placeholder?: string
+  placeholder: string
   isReadOnly: boolean
   /** For a value that says enough beside the one before it. */
   isLabelHidden?: boolean
@@ -49,8 +49,7 @@ export const TextField = ({
           <Input
             {...field}
             dir="auto"
-            // An example in a field that takes no text looks like a detail of the book.
-            placeholder={isReadOnly ? undefined : placeholder}
+            placeholder={placeholder}
             readOnly={isReadOnly}
             className={cn(
               QUIET_FIELD,

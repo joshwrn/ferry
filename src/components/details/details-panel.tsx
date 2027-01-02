@@ -9,7 +9,7 @@ import { useSlideOut } from "@/lib/use-slide-out"
 import { cn } from "@/lib/utils"
 import { BookCover } from "@/components/book-cover"
 import { CommandButtons } from "@/components/details/command-buttons"
-import { CommandRow } from "@/components/details/command-row"
+import { CommandBar } from "@/components/details/command-bar"
 import { DetailsForm } from "@/components/details/details-form"
 import { ResizeHandle } from "@/components/details/resize-handle"
 
@@ -87,7 +87,7 @@ export const DetailsPanel = ({
         book={book}
         editor={editor}
       >
-        <CommandRow commands={commands} />
+        <CommandBar commands={commands} />
       </DetailsForm>
     )
   }

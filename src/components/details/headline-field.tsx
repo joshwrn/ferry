@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
 
+const toOneLine = (text: string): string => text.replace(/\s*\n\s*/g, " ")
+
 /** The title or the authors, across the panel. It is a `Textarea` because a long title wraps, but it holds one
  * line of text, as an `Input` does. */
 export const HeadlineField = ({
@@ -41,11 +43,21 @@ export const HeadlineField = ({
             {...field}
             rows={1}
             dir="auto"
-            placeholder={placeholder}
+            // It asks for text, and this field takes none.
+            placeholder={isReadOnly ? undefined : placeholder}
             readOnly={isReadOnly}
-            onChange={({ target }) =>
-              field.onChange(target.value.replace(/\s*\n\s*/g, " "))
-            }
+            onChange={({ target }) => {
+              const line = toOneLine(target.value)
+              if (line !== target.value) {
+                // React would put the caret at the end.
+                const caret = toOneLine(
+                  target.value.slice(0, target.selectionStart),
+                ).length
+                target.value = line
+                target.setSelectionRange(caret, caret)
+              }
+              field.onChange(line)
+            }}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.nativeEvent.isComposing) return
               event.preventDefault()
@@ -54,7 +66,7 @@ export const HeadlineField = ({
             className={cn(
               QUIET_FIELD,
               !isReadOnly && QUIET_HOVER,
-              "min-h-0 resize-none overflow-hidden py-0.5",
+              "min-h-0 resize-none overflow-hidden py-0.5 text-center",
               className,
             )}
           />

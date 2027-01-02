@@ -1,4 +1,4 @@
-import { type ReactElement, useRef, useState } from "react"
+import { type ReactElement, useEffect, useRef, useState } from "react"
 
 import type { BookCommand } from "@/lib/book-commands"
 import { cn } from "@/lib/utils"
@@ -9,6 +9,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
+const isShown = (element: HTMLElement | null): boolean =>
+  element !== null && element.getClientRects().length > 0
+
 const CommandItem = ({
   command: { icon: Icon, label, word, run, isDestructive },
 }: {
@@ -16,25 +19,36 @@ const CommandItem = ({
 }): ReactElement => {
   const wordElement = useRef<HTMLSpanElement>(null)
   const [isTooltipOpen, setIsTooltipOpen] = useState(false)
-  const isIconOnly = () => wordElement.current?.getClientRects().length === 0
+
+  // The words can come back while the tooltip is open, as the window grows.
+  useEffect(() => {
+    if (!isTooltipOpen || !wordElement.current) return
+    const observer = new ResizeObserver(() => {
+      if (isShown(wordElement.current)) setIsTooltipOpen(false)
+    })
+    observer.observe(wordElement.current)
+    return () => observer.disconnect()
+  }, [isTooltipOpen])
+
   return (
     <Tooltip
       open={isTooltipOpen}
-      onOpenChange={(isOpen) => setIsTooltipOpen(isOpen && isIconOnly())}
+      onOpenChange={(isOpen) =>
+        setIsTooltipOpen(isOpen && !isShown(wordElement.current))
+      }
     >
       <TooltipTrigger
         render={
           <Button
-            variant="ghost"
+            variant={isDestructive ? "ghost-destructive" : "ghost"}
             aria-label={label}
-            disabled={run === null}
-            // So that the tooltip can still say what it is.
-            focusableWhenDisabled
+            // Not `disabled`, so that the tooltip can still say what it is. `focusableWhenDisabled` would
+            // keep Escape and the keys of Save from the form.
+            aria-disabled={run === null}
             className={cn(
-              "@container h-auto min-h-9 min-w-0 flex-1 flex-col gap-1.5 rounded-full px-0 py-1.5 font-normal text-muted-foreground aria-disabled:opacity-50",
-              isDestructive
-                ? "hover:bg-destructive/15 hover:text-destructive dark:hover:bg-destructive/25"
-                : "hover:bg-foreground/8 hover:text-foreground dark:hover:bg-foreground/10",
+              "@container h-auto min-h-9 min-w-0 flex-1 flex-col px-0 py-1.5 font-normal text-muted-foreground aria-disabled:opacity-50",
+              !isDestructive &&
+                "hover:bg-foreground/8 dark:hover:bg-foreground/10",
             )}
             onClick={() => run?.()}
           />
@@ -57,7 +71,7 @@ const CommandItem = ({
 
 /** The commands of the right-click menu on one bar, all equally wide, as icons with a word below each. Without
  * the words, each has a tooltip. */
-export const CommandRow = ({
+export const CommandBar = ({
   commands,
 }: {
   commands: BookCommand[]

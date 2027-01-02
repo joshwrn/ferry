@@ -37,9 +37,9 @@ export const DetailFields = ({
           {...field}
           name="seriesNumber"
           label="Number"
-          placeholder="No."
+          placeholder={field.isReadOnly ? "" : "No."}
           isLabelHidden
-          className="w-12 [&_input]:text-right"
+          className="w-16 [&_input]:text-right"
         />
       </div>
       <TextField

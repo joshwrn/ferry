@@ -4,6 +4,7 @@ import type { Reading } from "@shared/domain"
 
 import {
   describeTimes,
+  progressOf,
   progressText,
   STATUS_TEXTS,
 } from "@/lib/describe-reading"
@@ -18,9 +19,7 @@ export const ReadingProgress = ({
   reading: Reading
 }): ReactElement => {
   const isFinished = reading.status === "finished"
-  // A book on hold or abandoned has a progress too, and it says nothing.
-  const progress = reading.status === "reading" ? reading.progress : null
-  const filled = isFinished ? 1 : progress
+  const filled = isFinished ? 1 : progressOf(reading)
   const times = describeTimes(reading)
   return (
     <div className="my-1 flex items-center gap-3">
@@ -35,12 +34,14 @@ export const ReadingProgress = ({
           >
             <path d={ARC} className="stroke-foreground/15" />
             {/* The gap is longer than the arc, so that no second dash starts at its end. */}
-            <path
-              d={ARC}
-              pathLength={100}
-              strokeDasharray={`${filled * 100} 200`}
-              className="stroke-foreground"
-            />
+            {filled > 0 && (
+              <path
+                d={ARC}
+                pathLength={100}
+                strokeDasharray={`${filled * 100} 200`}
+                className="stroke-foreground"
+              />
+            )}
           </svg>
           {isFinished ? (
             <CheckIcon aria-hidden="true" className="size-5" />

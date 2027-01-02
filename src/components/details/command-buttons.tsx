@@ -23,9 +23,9 @@ export const CommandButtons = ({
               variant={isDestructive ? "ghost-destructive" : "ghost"}
               size="icon"
               aria-label={label}
-              disabled={run === null}
-              // So that the tooltip can still say what it is.
-              focusableWhenDisabled
+              // Not `disabled`, so that the tooltip can still say what it is. `focusableWhenDisabled` would
+              // keep Escape from the panel.
+              aria-disabled={run === null}
               className="text-muted-foreground aria-disabled:opacity-50"
               onClick={() => run?.()}
             />

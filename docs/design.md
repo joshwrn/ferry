@@ -55,12 +55,14 @@ radius.
 
 ## The details of a book
 
-- **The cover, the title and the author come first, centred**, and the commands below them on one bar, as icons with a
-  word each. All are equally wide, and the words go when the longest does not fit. Then
-  each has a tooltip. Then, from the left, how far the book is read, as an arc with the percentage in it, the description, and last
-  the small details.
-- **The panel does not say how the book is on the Kindle.** The first command does, and so does the mark on the cover
-  in the grid.
+- **The cover, the title and the author come first, centred**, with the commands below them. The rest starts at the
+  left: how far the book is read, the description, and the small details.
+- **The commands are one bar**, as icons with a word each. All are equally wide. When the longest word does not fit,
+  all the words go, and each icon has a tooltip.
+- **How far the book is read is an arc** with the percentage in it, or a tick when it is finished. A book on hold or
+  abandoned has only the words.
+- **The panel does not say how the book is on the Kindle.** The mark on the cover in the grid does, when a Sync would
+  send the book or only the Kindle has it.
 - **The cover lights the top of the panel** (`cover-glow` in `index.css`): blurred, faint, and gone before the small
   details. It reaches behind the toolbar, and leaves as the panel scrolls. Its contrast is lowered and the grey text
   over it is stronger, so that the text holds 4.5:1 over a white and a black cover. Measure both again after a change.
