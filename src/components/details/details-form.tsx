@@ -127,6 +127,22 @@ export const DetailsForm = ({
           // wrap its text anew.
           className="fade-top glow-timeline flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto px-5 pt-5 pb-6"
         >
+          <div className="flex gap-4">
+            {coverType && !isReadOnly ? (
+              <CoverField
+                book={book}
+                value={cover}
+                isDownloading={newCover.isDownloading}
+                onPicture={(picture) => void newCover.make(picture, coverType)}
+              />
+            ) : (
+              <BookCover
+                book={book}
+                className="panel-cover self-start shadow-md"
+              />
+            )}
+            <div className="min-w-0 flex-1 self-center">{children}</div>
+          </div>
           <div>
             <HeadlineField
               control={control}
@@ -144,22 +160,6 @@ export const DetailsForm = ({
               isReadOnly={isReadOnly}
               className="not-focus:text-muted-foreground"
             />
-          </div>
-          <div className="flex gap-4">
-            {coverType && !isReadOnly ? (
-              <CoverField
-                book={book}
-                value={cover}
-                isDownloading={newCover.isDownloading}
-                onPicture={(picture) => void newCover.make(picture, coverType)}
-              />
-            ) : (
-              <BookCover
-                book={book}
-                className="panel-cover self-start shadow-md"
-              />
-            )}
-            <div className="min-w-0 flex-1 self-center">{children}</div>
           </div>
           {book.reading && <ReadingProgress reading={book.reading} />}
           {newCover.problem && (
