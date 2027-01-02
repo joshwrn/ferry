@@ -56,7 +56,7 @@ radius.
 ## The details of a book
 
 - **The cover, the title and the author come first, centred**, and the commands below them on one bar, as icons with a
-  word each. Then, from the left, how far the book is read, as an arc with the percentage in it, the description, and last
+  word each. All are equally wide, and the words go when the longest does not fit. Then, from the left, how far the book is read, as an arc with the percentage in it, the description, and last
   the small details.
 - **The panel does not say how the book is on the Kindle.** The first command does, and so does the mark on the cover
   in the grid.
