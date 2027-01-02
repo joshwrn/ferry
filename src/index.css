@@ -293,7 +293,7 @@
       /* Larger, or the blur would let the page in at the edges. The contrast is low so that a black or a white
          cover leaves the text above it readable. */
       scale: 1.4;
-      filter: blur(40px) contrast(0.4) brightness(2) saturate(2.5);
+      filter: blur(40px) contrast(0.4) brightness(1.65) saturate(2.5);
       opacity: 0.4;
     }
   }
