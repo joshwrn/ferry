@@ -67,7 +67,7 @@ export const CoverField = ({
       <button
         type="button"
         aria-label="Change the cover"
-        className="group relative w-28 shrink-0 self-start rounded-md outline-offset-3 *:pointer-events-none"
+        className="group panel-cover relative shrink-0 self-start rounded-md outline-offset-3 *:pointer-events-none"
         onClick={() => input.current?.click()}
         onDragOver={(event) => {
           if (!canTake(event.dataTransfer)) return

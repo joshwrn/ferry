@@ -55,8 +55,10 @@ radius.
 
 ## The details of a book
 
-- **The cover, the title and the author come first, side by side**, with how far the book is read below them. Then
-  the commands, then the description, and last the small details.
+- **The cover, the title and the author come first, side by side**, with how far the book is read and then
+  the commands below the title. Then the description, and last the small details.
+- **The panel does not say how the book is on the Kindle.** The first command does, and so does the mark on the cover
+  in the grid.
 - **The cover lights the top of the panel** (`cover-glow` in `index.css`): blurred, faint, and gone before the small
   details. It reaches behind the toolbar, and leaves as the panel scrolls. Its contrast is lowered and the grey text
   over it is stronger, so that the text holds 4.5:1 over a white and a black cover. Measure both again after a change.

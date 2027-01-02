@@ -508,7 +508,7 @@ describe("The Kindle", () => {
     const panel = screen.getByRole("complementary")
     expect(within(panel).getByText("Finished")).toBeVisible()
     expect(within(panel).getByText("Read for 27 h")).toBeVisible()
-    expect(within(panel).getByText("On your Kindle")).toBeVisible()
+    expect(within(panel).queryByText("On your Kindle")).toBeNull()
   })
 
   it("says so when KOReader keeps the old covers", async () => {

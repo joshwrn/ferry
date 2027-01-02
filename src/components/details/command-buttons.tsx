@@ -1,7 +1,6 @@
 import type { ReactElement } from "react"
 
 import type { BookCommand } from "@/lib/book-commands"
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   Tooltip,
@@ -9,15 +8,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-/** The commands of the right-click menu, as a row of buttons. */
+/** The commands of the right-click menu as a row of icons, for a panel without fields. */
 export const CommandButtons = ({
   commands,
-  className,
 }: {
   commands: BookCommand[]
-  className?: string
 }): ReactElement => (
-  <div className={cn("flex items-center gap-0.5", className)}>
+  <div className="flex items-center gap-0.5">
     {commands.map(({ icon: Icon, label, run, isDestructive }) => (
       <Tooltip key={label}>
         <TooltipTrigger

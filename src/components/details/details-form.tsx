@@ -37,7 +37,7 @@ export const DetailsForm = ({
 }: {
   book: Book
   editor: Editor
-  /** What goes between the title and the description. */
+  /** What goes below the title, beside the cover. */
   children: ReactNode
 }): ReactElement => {
   const { form, handle, isSaving, newCover } = useDetailsForm(book, editor)
@@ -138,7 +138,7 @@ export const DetailsForm = ({
             ) : (
               <BookCover
                 book={book}
-                className="w-28 shrink-0 self-start shadow-md"
+                className="panel-cover self-start shadow-md"
               />
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -161,6 +161,7 @@ export const DetailsForm = ({
                 />
               </div>
               <BookSummary book={book} />
+              {children}
             </div>
           </div>
           {newCover.problem && (
@@ -168,7 +169,6 @@ export const DetailsForm = ({
               {newCover.problem}
             </p>
           )}
-          {children}
           {note && (
             <p className="text-xs text-pretty text-muted-foreground">{note}</p>
           )}
