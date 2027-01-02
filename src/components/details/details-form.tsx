@@ -15,6 +15,7 @@ import { SHORTCUTS, shortcutPressed } from "@/lib/shortcuts"
 import { BookCover } from "@/components/book-cover"
 import { BookSummary } from "@/components/details/book-summary"
 import { HeadlineField } from "@/components/details/headline-field"
+import { CoverGlow } from "@/components/details/cover-glow"
 import { CoverField } from "@/components/details/cover-field"
 import { DetailFields } from "@/components/details/detail-fields"
 import { Button } from "@/components/ui/button"
@@ -112,18 +113,19 @@ export const DetailsForm = ({
         noValidate
         aria-label={`Details of ${book.name}`}
         tabIndex={-1}
-        className="flex min-h-0 flex-1 flex-col outline-none"
+        className="has-cover-glow flex min-h-0 flex-1 flex-col outline-none"
         onKeyDown={pressKey}
         onSubmit={(event) => {
           event.preventDefault()
           save()
         }}
       >
+        <CoverGlow book={book} newCover={cover} />
         <div
           ref={scroller}
           // The gutter is for scrollbars that are always there. One that comes as the description opens would
           // wrap its text anew.
-          className="fade-top flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-6"
+          className="fade-top glow-timeline flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-6"
         >
           <div className="flex gap-4">
             {coverType && !isReadOnly ? (

@@ -57,6 +57,9 @@ radius.
 
 - **The cover, the title and the author come first, side by side**, with how far the book is read below them. Then
   the commands, then the description, and last the small details.
+- **The cover lights the top of the panel** (`cover-glow` in `index.css`): blurred, faint, and gone before the small
+  details. It reaches behind the toolbar, and leaves as the panel scrolls. Its contrast is lowered and the grey text
+  over it is stronger, so that the text holds 4.5:1 over a white and a black cover. Measure both again after a change.
 - **Everything there is text until the user clicks in it** (`quiet-field.ts`), as the description is. Under the pointer
   it gets a faint fill, which says that it can be changed.
 - **A small detail is one row**: its name in grey at the left, its value beside it. A name that the value makes plain,
