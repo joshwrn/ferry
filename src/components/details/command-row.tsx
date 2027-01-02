@@ -21,7 +21,7 @@ export const CommandRow = ({
           aria-label={label}
           title={label}
           className={cn(
-            "group h-auto w-1/3 min-w-13 flex-col gap-1.5 rounded-[1.25rem] px-0 py-2 font-normal @min-[20rem]:w-auto @min-[20rem]:flex-1 @min-[20rem]:rounded-full",
+            "group h-auto w-1/3 flex-col gap-1.5 rounded-[1.25rem] px-2 py-1.5 font-normal @min-[20rem]:w-auto @min-[20rem]:flex-auto @min-[20rem]:rounded-full",
             isDestructive
               ? "hover:bg-destructive/15 hover:text-destructive dark:hover:bg-destructive/25"
               : "hover:bg-foreground/8 dark:hover:bg-foreground/10",
