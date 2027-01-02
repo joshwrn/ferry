@@ -37,14 +37,12 @@ export const CoverField = ({
   book,
   value,
   isDownloading,
-  problem,
   onPicture,
 }: {
   book: Book
   /** The address of the new cover, or nothing. */
   value: string
   isDownloading: boolean
-  problem: string | null
   onPicture: (picture: Picture) => void
 }): ReactElement => {
   const input = useRef<HTMLInputElement>(null)
@@ -65,11 +63,11 @@ export const CoverField = ({
   }, [takePaste])
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <>
       <button
         type="button"
         aria-label="Change the cover"
-        className="group relative w-36 rounded-md outline-offset-3 *:pointer-events-none"
+        className="group relative w-47 shrink-0 self-center rounded-md outline-offset-3 *:pointer-events-none"
         onClick={() => input.current?.click()}
         onDragOver={(event) => {
           if (!canTake(event.dataTransfer)) return
@@ -109,14 +107,6 @@ export const CoverField = ({
           event.target.value = ""
         }}
       />
-      {problem && (
-        <p
-          role="alert"
-          className="text-center text-xs text-pretty text-destructive"
-        >
-          {problem}
-        </p>
-      )}
-    </div>
+    </>
   )
 }

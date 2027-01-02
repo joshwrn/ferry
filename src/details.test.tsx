@@ -447,6 +447,33 @@ describe("An edit", () => {
     })
   })
 
+  it("keeps a title that is pasted with line breaks on one line", async () => {
+    const { user } = await openDetails()
+    await user.clear(field("Title"))
+    await user.paste("Dune\n  Messiah")
+    expect(field("Title")).toHaveValue("Dune Messiah")
+  })
+
+  it("keeps the caret after what is pasted", async () => {
+    const { user } = await openDetails()
+    const title = field("Title") as HTMLTextAreaElement
+    await user.click(title)
+    title.setSelectionRange(2, 2)
+    await user.paste("a\nb")
+    await user.keyboard("c")
+    expect(title).toHaveValue("Dua bcne")
+  })
+
+  it("is saved from a command that cannot be done now", async () => {
+    const { api, user } = await openDetails()
+    await user.type(field("Title"), " II")
+    const send = button("Send to Kindle") as HTMLElement
+    expect(send).toHaveAttribute("aria-disabled", "true")
+    act(() => send.focus())
+    await user.keyboard("{Meta>}{Enter}{/Meta}")
+    expect(api.updateBook).toHaveBeenCalledOnce()
+  })
+
   it("is dropped by Escape on a book too, which saves nothing", async () => {
     const { api, user } = await openDetails()
     await user.type(field("Title"), " II")
@@ -676,7 +703,7 @@ describe("Leaving a book", () => {
   it("drops the changes of a book that goes to the Trash", async () => {
     const { api, user } = await openDetails()
     await user.type(field("Title"), " II")
-    await user.click(button("Move to Trash…") as HTMLElement)
+    await user.click(button("Move to Trash") as HTMLElement)
     const dialog = await screen.findByRole("dialog")
     await user.click(
       within(dialog).getByRole("button", { name: "Move to Trash" }),

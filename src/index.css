@@ -230,8 +230,8 @@
     width: calc(var(--panel-shown) * var(--panel-width));
     flex-shrink: 0;
     /* Not `hidden`, which the focus in a field could still scroll. The margin is for the handle, which sticks
-       out at the left. */
-    overflow: clip;
+       out at the left. Only sideways, because the glow of the cover reaches up behind the toolbar. */
+    overflow-x: clip;
     overflow-clip-margin: 2px;
     /* It takes no click until it is there. The second click of a double click on a book would hit one of its
        buttons. */
@@ -256,6 +256,58 @@
     animation: fade-top linear both;
     animation-timeline: scroll(self);
     animation-range: 0 0.75rem;
+  }
+
+  @keyframes lift-glow {
+    to {
+      opacity: 0;
+      translate: 0 -12rem;
+    }
+  }
+
+  /* The blurred cover behind the top of the details. It is outside what scrolls, because the mask of `fade-top`
+     would cut it off below the toolbar, so it follows the scrolling by a timeline. */
+  .has-cover-glow {
+    timeline-scope: --details;
+  }
+  .glow-timeline {
+    scroll-timeline: --details y;
+  }
+  .cover-glow {
+    position: absolute;
+    /* The height of the toolbar. */
+    inset: -3rem 0 auto;
+    height: 26rem;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    /* The left edge fades as well. Beside the toolbar there is no line to end it. */
+    mask-image:
+      linear-gradient(to bottom, black 20%, transparent),
+      linear-gradient(to right, transparent, black 5rem);
+    mask-composite: intersect;
+    animation: lift-glow linear both;
+    animation-timeline: --details;
+    animation-range: 0 12rem;
+    & > * {
+      /* Larger, or the blur would let the page in at the edges. The contrast is low so that a black or a white
+         cover leaves the text above it readable. */
+      scale: 1.4;
+      filter: blur(40px) contrast(0.4) brightness(1.65) saturate(2.5);
+      opacity: 0.4;
+    }
+  }
+  /* Grey text holds 4.5:1 over the glow of a white cover on dark, and of a black one on light. */
+  .has-cover-glow,
+  header:has(~ * .cover-glow) {
+    --muted-foreground: oklch(0.45 0 0);
+    .dark & {
+      --muted-foreground: oklch(0.79 0 0);
+    }
+  }
+  .dark .cover-glow > * {
+    filter: blur(40px) contrast(0.5) brightness(0.65) saturate(2.5);
+    opacity: 0.5;
   }
 
   @keyframes materialize {

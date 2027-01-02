@@ -13,8 +13,11 @@ import { useDetailsForm } from "@/lib/details-form"
 import type { Editor } from "@/lib/editor"
 import { SHORTCUTS, shortcutPressed } from "@/lib/shortcuts"
 import { BookCover } from "@/components/book-cover"
+import { HeadlineField } from "@/components/details/headline-field"
+import { CoverGlow } from "@/components/details/cover-glow"
 import { CoverField } from "@/components/details/cover-field"
 import { DetailFields } from "@/components/details/detail-fields"
+import { ReadingProgress } from "@/components/details/reading-progress"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
 import { Kbd } from "@/components/ui/kbd"
@@ -34,7 +37,7 @@ export const DetailsForm = ({
 }: {
   book: Book
   editor: Editor
-  /** What goes between the cover and the fields. */
+  /** What goes below the title and the authors. */
   children: ReactNode
 }): ReactElement => {
   const { form, handle, isSaving, newCover } = useDetailsForm(book, editor)
@@ -110,35 +113,60 @@ export const DetailsForm = ({
         noValidate
         aria-label={`Details of ${book.name}`}
         tabIndex={-1}
-        className="flex min-h-0 flex-1 flex-col outline-none"
+        className="has-cover-glow flex min-h-0 flex-1 flex-col outline-none"
         onKeyDown={pressKey}
         onSubmit={(event) => {
           event.preventDefault()
           save()
         }}
       >
+        <CoverGlow book={book} newCover={cover} />
         <div
           ref={scroller}
           // The gutter is for scrollbars that are always there. One that comes as the description opens would
           // wrap its text anew.
-          className="fade-top flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto px-5 pt-2 pb-6"
+          className="fade-top glow-timeline flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto px-5 pt-5 pb-6"
         >
           {coverType && !isReadOnly ? (
             <CoverField
               book={book}
               value={cover}
               isDownloading={newCover.isDownloading}
-              problem={newCover.problem}
               onPicture={(picture) => void newCover.make(picture, coverType)}
             />
           ) : (
-            <BookCover book={book} className="w-36 self-center shadow-md" />
+            <BookCover book={book} className="w-47 self-center shadow-md" />
           )}
-          {children}
-          {note && (
-            <p className="text-center text-xs text-pretty text-muted-foreground">
-              {note}
+          {newCover.problem && (
+            <p
+              role="alert"
+              className="text-center text-xs text-pretty text-destructive"
+            >
+              {newCover.problem}
             </p>
+          )}
+          <div className="text-center">
+            <HeadlineField
+              control={control}
+              name="title"
+              label="Title"
+              placeholder="Add a title"
+              isReadOnly={isReadOnly}
+              className="text-lg leading-snug font-semibold"
+            />
+            <HeadlineField
+              control={control}
+              name="authors"
+              label="Authors"
+              placeholder="Add an author"
+              isReadOnly={isReadOnly}
+              className="not-focus:text-muted-foreground"
+            />
+          </div>
+          {children}
+          {book.reading && <ReadingProgress reading={book.reading} />}
+          {note && (
+            <p className="text-xs text-pretty text-muted-foreground">{note}</p>
           )}
           <DetailFields book={book} control={control} isReadOnly={isReadOnly} />
         </div>

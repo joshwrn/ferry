@@ -11,12 +11,16 @@ export const STATUS_TEXTS: Record<ReadingStatus, string> = {
 
 const PERCENT = new Intl.NumberFormat(undefined, { style: "percent" })
 
-/** A book that is not being read has a progress too, and it says nothing. */
-const percentOf = ({ status, progress }: Reading): string | null =>
-  status === "reading" && progress !== null
-    ? // Only the last page is 100%.
-      PERCENT.format(progress < 1 ? Math.min(progress, 0.99) : 1)
-    : null
+/** How far a book is, from 0 to 1. One that is not being read has a progress too, and it says nothing. */
+export const progressOf = ({ status, progress }: Reading): number | null =>
+  status === "reading" ? progress : null
+
+const percentOf = (reading: Reading): string | null => {
+  const progress = progressOf(reading)
+  if (progress === null) return null
+  // Only the last page is 100%.
+  return PERCENT.format(progress < 1 ? Math.min(progress, 0.99) : 1)
+}
 
 /** How far a book is, in a word: "55%" or "Finished". */
 export const progressText = (reading: Reading): string =>

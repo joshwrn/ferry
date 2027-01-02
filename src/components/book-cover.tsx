@@ -2,7 +2,7 @@ import { useState, type ReactElement } from "react"
 import { CheckIcon } from "lucide-react"
 import type { Book, Reading } from "@shared/domain"
 
-import { STATUS_TEXTS } from "@/lib/describe-reading"
+import { progressOf, STATUS_TEXTS } from "@/lib/describe-reading"
 import { cn } from "@/lib/utils"
 import { BookMarks, MarkIcon, marksOf } from "@/components/book-marks"
 
@@ -81,12 +81,13 @@ const ReadingMark = ({
         />
       </span>
     )
-  if (reading.status !== "reading" || reading.progress === null) return null
+  const progress = progressOf(reading)
+  if (progress === null) return null
   return (
     <span className="absolute inset-x-1.5 bottom-1.5 h-2 rounded-full bg-black/60 p-0.5 backdrop-blur-sm">
       <span
         className="block h-full rounded-full bg-white"
-        style={{ width: `${reading.progress * 100}%` }}
+        style={{ width: `${progress * 100}%` }}
       />
     </span>
   )

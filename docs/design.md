@@ -47,9 +47,29 @@ radius.
 - **The blue button is glass**, as on macOS: `shadow-glass` is a hairline of faint white light in its rim, at the top
   and the bottom, which fades out at the ends. You should only just see it. The blue inside is flat, because the
   text needs it. The line goes while the button has the focus.
+- **The buttons of the toolbar are grey**, as its "Up to date" is, so that the books come first. One turns to the
+  colour of text under the pointer, and while it is on.
 - **The rest is flat.** Any other button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
 - **A long text is text until the user clicks in it** (`description-field.tsx`). Then the box of a field opens
   around it, and no letter moves. It is cut after six lines, with "Read more" below it.
+
+## The details of a book
+
+- **The cover, the title and the author come first, centred**, with the commands below them. The rest starts at the
+  left: how far the book is read, the description, and the small details.
+- **The commands are one bar**, as icons with a word each. All are equally wide. When the longest word does not fit,
+  all the words go, and each icon has a tooltip.
+- **How far the book is read is an arc** with the percentage in it, or a tick when it is finished. A book on hold or
+  abandoned has only the words.
+- **The panel does not say how the book is on the Kindle.** The mark on the cover in the grid does, when a Sync would
+  send the book or only the Kindle has it.
+- **The cover lights the top of the panel** (`cover-glow` in `index.css`): blurred, faint, and gone before the small
+  details. It reaches behind the toolbar, and leaves as the panel scrolls. Its contrast is lowered and the grey text
+  over it is stronger, so that the text holds 4.5:1 over a white and a black cover. Measure both again after a change.
+- **Everything there is text until the user clicks in it** (`quiet-field.ts`), as the description is. Under the pointer
+  it gets a faint fill, which says that it can be changed.
+- **A small detail is one row**: its name in grey at the left, its value beside it. A name that the value makes plain,
+  as of the title, is only there for a screen reader.
 
 ## Scrolling
 

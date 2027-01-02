@@ -9,6 +9,7 @@ import type { Control } from "react-hook-form"
 
 import type { DetailsValues } from "@/lib/details-values"
 import { cn } from "@/lib/utils"
+import { QUIET_FIELD, QUIET_HOVER } from "@/components/details/quiet-field"
 import {
   FormControl,
   FormField,
@@ -71,9 +72,9 @@ const QuietTextarea = ({
         onFocus={() => setIsWhole(true)}
         style={{ maxHeight: isCut ? CUT_HEIGHT : undefined }}
         className={cn(
-          // The text is in line with the label, and the box opens around it.
-          "-mx-[11px] min-h-0 w-[calc(100%+22px)] resize-none border-transparent dark:bg-transparent dark:focus:bg-input/45",
-          !props.readOnly && "not-focus:hover:bg-foreground/5",
+          QUIET_FIELD,
+          "min-h-0 resize-none",
+          !props.readOnly && QUIET_HOVER,
           // A field that scrolls would take the wheel from the panel.
           "overflow-hidden",
           isCut &&
@@ -107,10 +108,8 @@ export const DescriptionField = ({
     control={control}
     name="description"
     render={({ field }) => (
-      <FormItem className="gap-0.5">
-        <FormLabel className="text-xs text-muted-foreground">
-          Description
-        </FormLabel>
+      <FormItem className="-mt-2 gap-0.5">
+        <FormLabel className="sr-only">Description</FormLabel>
         <FormControl>
           <QuietTextarea
             {...field}

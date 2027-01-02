@@ -5,9 +5,13 @@ import type { Book } from "@shared/domain"
 import type { DetailsValues } from "@/lib/details-values"
 import { DescriptionField } from "@/components/details/description-field"
 import { LanguageField } from "@/components/details/language-field"
-import { TextField } from "@/components/details/text-field"
+import {
+  DETAIL_LABEL,
+  DETAIL_ROW,
+  TextField,
+} from "@/components/details/text-field"
 
-/** Every detail of a book, the ones that are needed most at the top. */
+/** What is below the cover and the title: what the book is about, and then the small details. */
 export const DetailFields = ({
   book: {
     details: { isbn, language },
@@ -19,44 +23,40 @@ export const DetailFields = ({
   isReadOnly: boolean
 }): ReactElement => (
   <>
-    <TextField {...field} name="title" label="Title" />
-    <TextField
-      {...field}
-      name="authors"
-      label="Authors"
-      placeholder="Terry Pratchett & Neil Gaiman"
-    />
     <DescriptionField {...field} />
-    <div className="flex gap-3">
+    <div className="flex flex-col gap-0.5 border-t border-border/60 pt-3">
+      <div className="flex items-start gap-4">
+        <TextField
+          {...field}
+          name="series"
+          label="Series"
+          placeholder="None"
+          className="min-w-0 flex-1"
+        />
+        <TextField
+          {...field}
+          name="seriesNumber"
+          label="Number"
+          placeholder={field.isReadOnly ? "" : "No."}
+          isLabelHidden
+          className="w-16 [&_input]:text-right"
+        />
+      </div>
       <TextField
         {...field}
-        name="series"
-        label="Series"
-        className="min-w-0 flex-1"
+        name="publisher"
+        label="Publisher"
+        placeholder="None"
       />
-      <TextField
-        {...field}
-        name="seriesNumber"
-        label="Number"
-        className="w-18"
-      />
-    </div>
-    <TextField {...field} name="publisher" label="Publisher" />
-    <div className="flex gap-3">
+      <TextField {...field} name="year" label="Year" placeholder="None" />
       <LanguageField {...field} current={language ?? ""} />
-      <TextField {...field} name="year" label="Year" className="w-18" />
+      <TextField {...field} name="tags" label="Tags" placeholder="None" />
+      {isbn && (
+        <p className={`${DETAIL_ROW} h-8`}>
+          <span className={DETAIL_LABEL}>ISBN</span>
+          <span className="text-sm tabular-nums select-text">{isbn}</span>
+        </p>
+      )}
     </div>
-    <TextField
-      {...field}
-      name="tags"
-      label="Tags"
-      placeholder="Fantasy, Humour"
-    />
-    {isbn && (
-      <p className="flex justify-between text-xs text-muted-foreground">
-        ISBN
-        <span className="text-foreground tabular-nums select-text">{isbn}</span>
-      </p>
-    )}
   </>
 )

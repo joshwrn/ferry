@@ -23,7 +23,8 @@ export const DropZone = ({
   return (
     <div
       // The panel slides in from outside the window, which must not make the page wider.
-      className="relative flex h-screen flex-col overflow-clip bg-page-surface"
+      // It is isolated so that the glow of a cover lies on its fill, and under everything else.
+      className="relative isolate flex h-screen flex-col overflow-clip bg-page-surface"
       onDragOver={(event) => {
         if (!hasFiles(event)) return
         // The cover in the details takes a picture for itself.

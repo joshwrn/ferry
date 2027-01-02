@@ -275,7 +275,7 @@ const LookUpContent = ({
           another edition.
         </DialogDescription>
       </DialogHeader>
-      <div className="-mx-4 -mb-4 grid min-h-0 grid-cols-[12rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-6 border-t border-border/60 px-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="-mx-4 -mb-4 grid min-h-0 flex-1 grid-cols-[12rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-6 border-t border-border/60 px-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3 overflow-y-clip pt-4 pb-4">
           <p className="text-xs font-medium">Cover</p>
           <ChosenCover book={book} chosen={chosen} />
