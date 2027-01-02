@@ -47,6 +47,8 @@ radius.
 - **The blue button is glass**, as on macOS: `shadow-glass` is a hairline of faint white light in its rim, at the top
   and the bottom, which fades out at the ends. You should only just see it. The blue inside is flat, because the
   text needs it. The line goes while the button has the focus.
+- **The buttons of the toolbar are grey**, as its "Up to date" is, so that the books come first. One turns to the
+  colour of text under the pointer, and while it is on.
 - **The rest is flat.** Any other button has a fill, and the plain one a border on light. A field has a border, and on dark a fill too. Neither has a shadow.
 - **A long text is text until the user clicks in it** (`description-field.tsx`). Then the box of a field opens
   around it, and no letter moves. It is cut after six lines, with "Read more" below it.

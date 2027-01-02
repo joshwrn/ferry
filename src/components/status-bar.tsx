@@ -1,5 +1,5 @@
 import type { ReactElement } from "react"
-import { SquareIcon } from "lucide-react"
+import { LibraryIcon, SquareIcon } from "lucide-react"
 import type { Activity, Book, KindleStatus } from "@shared/domain"
 
 import { labelOf, progressOf } from "@/lib/activity"
@@ -37,7 +37,8 @@ export const StatusBar = ({
   activity: Activity | null
 }): ReactElement => (
   <footer className="flex h-9 shrink-0 items-center gap-1 border-t border-border/60 px-6 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-    <span className="mr-2">
+    <span className="mr-2 flex items-center gap-1.5">
+      <LibraryIcon className="size-3.5" />
       {shown === books.length
         ? countBooks(books.length)
         : `${shown.toLocaleString()} of ${countBooks(books.length)}`}
@@ -53,10 +54,11 @@ export const StatusBar = ({
           aria-pressed={isOn}
           onClick={() => onFilter(isOn ? null : candidate)}
           className={cn(
-            "rounded-full px-2.5 py-1 hover:text-foreground",
+            "flex items-center gap-1.5 rounded-full px-2.5 py-1 hover:text-foreground",
             isOn && "bg-foreground/10 text-foreground",
           )}
         >
+          <candidate.icon className="size-3.5" />
           {count.toLocaleString()} {candidate.label}
         </button>
       )

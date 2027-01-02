@@ -12,6 +12,7 @@ import {
 
 import { SORTS, type Order, type Sort } from "@/lib/book-order"
 import { SHORTCUTS, type ShortcutId } from "@/lib/shortcuts"
+import { cn } from "@/lib/utils"
 import type { View } from "@/components/book-list"
 import { ShortcutTooltip } from "@/components/shortcut-tooltip"
 import { Button } from "@/components/ui/button"
@@ -42,6 +43,9 @@ const REVERSED_LABELS: Record<Sort, string> = {
   read: "Oldest read",
 }
 
+/** As quiet as "Up to date" beside it, until it is used. */
+const QUIET = "text-muted-foreground aria-expanded:text-foreground"
+
 const ToolbarButton = ({
   id,
   icon: Icon,
@@ -59,7 +63,10 @@ const ToolbarButton = ({
       size="icon"
       aria-label={SHORTCUTS[id].label}
       aria-pressed={isPressed}
-      className="aria-pressed:bg-foreground/10"
+      className={cn(
+        QUIET,
+        "aria-pressed:bg-foreground/10 aria-pressed:text-foreground",
+      )}
       onClick={onClick}
     >
       <Icon />
@@ -116,7 +123,9 @@ const ShelfToolbar = ({
     <div className="no-drag ml-auto flex items-center gap-1">
       {syncButton}
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" />}>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" className={QUIET} />}
+        >
           <ArrowUpDownIcon />
           {(isReversed ? REVERSED_LABELS : SORT_LABELS)[sort]}
         </DropdownMenuTrigger>
