@@ -13,11 +13,11 @@ import { useDetailsForm } from "@/lib/details-form"
 import type { Editor } from "@/lib/editor"
 import { SHORTCUTS, shortcutPressed } from "@/lib/shortcuts"
 import { BookCover } from "@/components/book-cover"
-import { BookSummary } from "@/components/details/book-summary"
 import { HeadlineField } from "@/components/details/headline-field"
 import { CoverGlow } from "@/components/details/cover-glow"
 import { CoverField } from "@/components/details/cover-field"
 import { DetailFields } from "@/components/details/detail-fields"
+import { ReadingProgress } from "@/components/details/reading-progress"
 import { Button } from "@/components/ui/button"
 import { Form } from "@/components/ui/form"
 import { Kbd } from "@/components/ui/kbd"
@@ -160,10 +160,10 @@ export const DetailsForm = ({
                   className="not-focus:text-muted-foreground"
                 />
               </div>
-              <BookSummary book={book} />
               {children}
             </div>
           </div>
+          {book.reading && <ReadingProgress reading={book.reading} />}
           {newCover.problem && (
             <p role="alert" className="text-xs text-pretty text-destructive">
               {newCover.problem}
