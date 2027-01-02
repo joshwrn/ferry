@@ -683,7 +683,7 @@ describe("Leaving a book", () => {
   it("drops the changes of a book that goes to the Trash", async () => {
     const { api, user } = await openDetails()
     await user.type(field("Title"), " II")
-    await user.click(button("Move to Trash…") as HTMLElement)
+    await user.click(button("Move to Trash") as HTMLElement)
     const dialog = await screen.findByRole("dialog")
     await user.click(
       within(dialog).getByRole("button", { name: "Move to Trash" }),

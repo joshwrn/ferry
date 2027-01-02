@@ -37,13 +37,13 @@ export const commandsFor = (
   }
   const replace: BookCommand = {
     icon: ReplaceIcon,
-    label: "Replace the Kindle’s copy…",
+    label: "Replace the Kindle’s copy",
     run: actions.replace,
   }
   const [lookUpLabel, lookUp] =
     books.length > 1
       ? ["Fill in missing details", actions.fillIn]
-      : ["Look up details…", actions.lookUp]
+      : ["Look up details", actions.lookUp]
   const search: BookCommand = {
     icon: TextSearchIcon,
     label: hasCalibre ? lookUpLabel : "Looking up details needs calibre",
@@ -71,7 +71,7 @@ export const commandsFor = (
   }
   const trash: BookCommand = {
     icon: Trash2Icon,
-    label: "Move to Trash…",
+    label: "Move to Trash",
     run: actions.trash,
     keys: "Mod-Backspace",
     isDestructive: true,

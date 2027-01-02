@@ -175,7 +175,7 @@ describe("The selection", () => {
     await user.type(screen.getByRole("searchbox"), "dune")
     fireEvent.contextMenu(book("Dune"))
     await user.click(
-      await screen.findByRole("menuitem", { name: /^Move to Trash…/ }),
+      await screen.findByRole("menuitem", { name: /^Move to Trash/ }),
     )
     await user.click(screen.getByRole("button", { name: "Move to Trash" }))
 
