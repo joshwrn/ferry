@@ -31,10 +31,10 @@ const CommandItem = ({
             // So that the tooltip can still say what it is.
             focusableWhenDisabled
             className={cn(
-              "group @container h-auto min-h-9 min-w-0 flex-1 flex-col gap-1.5 rounded-full px-0 py-1.5 font-normal aria-disabled:opacity-50",
+              "@container h-auto min-h-9 min-w-0 flex-1 flex-col gap-1.5 rounded-full px-0 py-1.5 font-normal text-muted-foreground aria-disabled:opacity-50",
               isDestructive
                 ? "hover:bg-destructive/15 hover:text-destructive dark:hover:bg-destructive/25"
-                : "hover:bg-foreground/8 dark:hover:bg-foreground/10",
+                : "hover:bg-foreground/8 hover:text-foreground dark:hover:bg-foreground/10",
             )}
             onClick={() => run?.()}
           />
@@ -45,7 +45,7 @@ const CommandItem = ({
             sets the width that they need. */}
         <span
           ref={wordElement}
-          className="hidden text-[0.6875rem] leading-none text-muted-foreground group-hover:text-inherit @min-[3.5rem]:block"
+          className="hidden text-[0.6875rem] leading-none @min-[3.5rem]:block"
         >
           {word}
         </span>
@@ -62,7 +62,7 @@ export const CommandRow = ({
 }: {
   commands: BookCommand[]
 }): ReactElement => (
-  <div className="my-1 flex rounded-full bg-foreground/4 p-1 dark:bg-foreground/8">
+  <div className="my-1 flex rounded-full bg-foreground/3 p-1 dark:bg-foreground/5">
     {commands.map((command) => (
       <CommandItem key={command.label} command={command} />
     ))}
