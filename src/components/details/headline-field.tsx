@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
 
-/** The title or the authors, beside the cover. It is a `Textarea` because a long title wraps, but it holds one
+/** The title or the authors, across the panel. It is a `Textarea` because a long title wraps, but it holds one
  * line of text, as an `Input` does. */
 export const HeadlineField = ({
   control,

@@ -9,8 +9,7 @@ export const CommandList = ({
 }: {
   commands: BookCommand[]
 }): ReactElement => (
-  // The icons, and not the edges of the buttons, are in line with the title.
-  <div className="-ml-2 flex flex-col items-start">
+  <div className="flex flex-col items-start">
     {commands.map(({ icon: Icon, label, run, isDestructive }) => (
       <Button
         key={label}

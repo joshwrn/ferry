@@ -260,7 +260,7 @@
 
   /* It gives way in a narrow panel, so that the commands beside it keep their whole labels. */
   .panel-cover {
-    width: min(100% - 10.5rem, 10.5rem);
+    width: min(100% - 11rem, 10.5rem);
   }
 
   @keyframes lift-glow {
