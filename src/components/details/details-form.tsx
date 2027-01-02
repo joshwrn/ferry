@@ -135,7 +135,7 @@ export const DetailsForm = ({
               onPicture={(picture) => void newCover.make(picture, coverType)}
             />
           ) : (
-            <BookCover book={book} className="w-42 self-center shadow-md" />
+            <BookCover book={book} className="w-52 self-center shadow-md" />
           )}
           <div className="text-center">
             <HeadlineField

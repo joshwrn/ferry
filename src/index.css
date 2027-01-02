@@ -277,7 +277,7 @@
     position: absolute;
     /* The height of the toolbar. */
     inset: -3rem 0 auto;
-    height: 24rem;
+    height: 28rem;
     z-index: -1;
     overflow: hidden;
     pointer-events: none;
