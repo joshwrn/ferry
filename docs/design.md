@@ -55,7 +55,7 @@ radius.
 
 ## The details of a book
 
-- **The cover comes first, with the commands beside it.** Then the title and the author, each across the panel, so that
+- **The cover comes first, with the commands beside it**, on one surface of the same height. Then the title and the author, each across the panel, so that
   a long one has room. Then how far the book is read, as an arc with the percentage in it, then the description, and
   last the small details.
 - **The panel does not say how the book is on the Kindle.** The first command does, and so does the mark on the cover

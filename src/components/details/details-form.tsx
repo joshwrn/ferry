@@ -127,7 +127,7 @@ export const DetailsForm = ({
           // wrap its text anew.
           className="fade-top glow-timeline flex min-h-0 flex-1 scroll-pt-4 scroll-pb-3 [scrollbar-gutter:stable] flex-col gap-4 overflow-y-auto px-5 pt-5 pb-6"
         >
-          <div className="flex gap-4">
+          <div className="flex gap-3">
             {coverType && !isReadOnly ? (
               <CoverField
                 book={book}
@@ -141,7 +141,7 @@ export const DetailsForm = ({
                 className="panel-cover self-start shadow-md"
               />
             )}
-            <div className="min-w-0 flex-1 self-center">{children}</div>
+            <div className="min-w-0 flex-1">{children}</div>
           </div>
           <div>
             <HeadlineField
