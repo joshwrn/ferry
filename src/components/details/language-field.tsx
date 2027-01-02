@@ -3,6 +3,9 @@ import type { Control } from "react-hook-form"
 
 import type { DetailsValues } from "@/lib/details-values"
 import { languageName, languagesWith } from "@/lib/languages"
+import { cn } from "@/lib/utils"
+import { QUIET_FIELD, QUIET_HOVER } from "@/components/details/quiet-field"
+import { DETAIL_LABEL, DETAIL_ROW } from "@/components/details/text-field"
 import {
   FormControl,
   FormField,
@@ -47,15 +50,14 @@ export const LanguageField = ({
       control={control}
       name="language"
       render={({ field }) => (
-        <FormItem className="min-w-0 flex-1">
-          <FormLabel className="text-xs text-muted-foreground">
-            Language
-          </FormLabel>
+        <FormItem className={DETAIL_ROW}>
+          <FormLabel className={DETAIL_LABEL}>Language</FormLabel>
           {isReadOnly ? (
             // A read-only `Select` still opens its list.
             <FormControl>
               <Input
                 readOnly
+                className={QUIET_FIELD}
                 value={field.value && languageName(field.value)}
               />
             </FormControl>
@@ -66,7 +68,14 @@ export const LanguageField = ({
               onValueChange={(language) => field.onChange(language ?? "")}
             >
               <FormControl>
-                <SelectTrigger ref={field.ref} className="w-full min-w-0">
+                <SelectTrigger
+                  ref={field.ref}
+                  className={cn(
+                    QUIET_FIELD,
+                    QUIET_HOVER,
+                    "min-w-0 dark:not-focus:hover:bg-foreground/5",
+                  )}
+                >
                   <SelectValue />
                 </SelectTrigger>
               </FormControl>

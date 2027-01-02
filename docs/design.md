@@ -53,6 +53,15 @@ radius.
 - **A long text is text until the user clicks in it** (`description-field.tsx`). Then the box of a field opens
   around it, and no letter moves. It is cut after six lines, with "Read more" below it.
 
+## The details of a book
+
+- **The cover, the title and the author come first, side by side**, with how far the book is read below them. Then
+  the commands, then the description, and last the small details.
+- **Everything there is text until the user clicks in it** (`quiet-field.ts`), as the description is. Under the pointer
+  it gets a faint fill, which says that it can be changed.
+- **A small detail is one row**: its name in grey at the left, its value beside it. A name that the value makes plain,
+  as of the title, is only there for a screen reader.
+
 ## Scrolling
 
 - **A scrollbar is a thin grey bar, and never has a track.** `scrollbar-color` on `html` does that for everything

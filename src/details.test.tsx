@@ -447,6 +447,13 @@ describe("An edit", () => {
     })
   })
 
+  it("keeps a title that is pasted with line breaks on one line", async () => {
+    const { user } = await openDetails()
+    await user.clear(field("Title"))
+    await user.paste("Dune\n  Messiah")
+    expect(field("Title")).toHaveValue("Dune Messiah")
+  })
+
   it("is dropped by Escape on a book too, which saves nothing", async () => {
     const { api, user } = await openDetails()
     await user.type(field("Title"), " II")

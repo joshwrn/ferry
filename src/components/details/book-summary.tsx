@@ -15,10 +15,10 @@ export const BookSummary = ({
   if (!reading && !mark) return null
 
   return (
-    <div className="flex flex-col items-center gap-3 text-center text-xs text-balance text-muted-foreground tabular-nums">
+    <div className="flex flex-col gap-1.5 text-xs text-muted-foreground tabular-nums">
       {reading && (
         <div className="flex flex-col gap-0.5">
-          <p className="text-base font-medium text-foreground">
+          <p className="font-medium text-foreground">
             {describeStatus(reading)}
           </p>
           {times && <p>{times}</p>}
